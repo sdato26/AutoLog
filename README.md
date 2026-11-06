@@ -67,7 +67,7 @@ Supabase предоставляет авторизацию, PostgreSQL, дост
 
 | Направление | Ответственный | Зона работы |
 | :--- | :--- | :--- |
-| Android | Второй участник | UI/UX, Compose, навигация, ViewModel, Repository, клиентские модели, интеграция с Supabase |
+| Android | [@Nebezdnayabezdna](https://github.com/Nebezdnayabezdna) | UI/UX, Compose, навигация, ViewModel, Repository, клиентские модели, интеграция с Supabase |
 | Данные и бизнес-правила | [Давид · @sdato26](https://github.com/sdato26) | PostgreSQL, миграции, Auth, RLS, Storage, Edge Functions, VIN и контракт данных |
 | Интеграция | Оба | Пользовательские сценарии, согласование полей и ошибок, проверка готовой функции |
 
