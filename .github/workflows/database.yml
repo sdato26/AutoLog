@@ -1,0 +1,52 @@
+name: Database
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/database.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/database.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    name: Migrations, lint and RLS tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install pinned Supabase CLI
+        run: npm ci --no-audit --no-fund
+      - name: Create local Docker network
+        run: docker network create --driver bridge --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 autolog-local
+      - name: Start local Supabase database
+        run: npm run db:start
+      - name: Rebuild schema from migrations
+        run: npm run db:reset
+      - name: Lint database functions
+        run: npm run db:lint
+      - name: Check constraints and access for two users and a guest
+        run: npm run db:test
+      - name: Stop local Supabase
+        if: always()
+        run: npm run db:stop

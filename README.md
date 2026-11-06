@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/язык-Kotlin-7F52FF?style=flat-square&amp;logo=kotlin&amp;logoColor=white" alt="Kotlin">
   <img src="https://img.shields.io/badge/UI-Jetpack_Compose-4285F4?style=flat-square&amp;logo=jetpackcompose&amp;logoColor=white" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/данные-Supabase-3ECF8E?style=flat-square&amp;logo=supabase&amp;logoColor=white" alt="Supabase">
-  <img src="https://img.shields.io/badge/статус-подготовка_MVP-95A4BD?style=flat-square" alt="Подготовка MVP">
+  <img src="https://img.shields.io/badge/статус-разработка_MVP-95A4BD?style=flat-square" alt="Разработка MVP">
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@
 
 История остаётся у владельца независимо от того, в каком сервисе обслуживается автомобиль. Приложение использует введённые данные и не определяет фактический износ деталей.
 
-> **Текущее состояние:** подготовлены структура репозитория, описание MVP и проект архитектуры. Android-приложение, миграции, политики доступа и Edge Functions ещё не реализованы. Ниже описан план первой версии.
+> **Текущее состояние:** реализованы первая схема PostgreSQL, ограничения и RLS для пяти таблиц; добавлены SQL-тесты и CI. Android-приложение, VIN-интеграция, операции пробега и жизненный цикл PDF ещё в работе по плану. Ниже описана целевая первая версия.
 
 ## Сценарий первой версии
 
@@ -79,9 +79,10 @@ Supabase предоставляет авторизацию, PostgreSQL, дост
 AutoLog/
 ├── app/                   # Место для Android-модуля
 ├── supabase/
-│   ├── migrations/        # Будущие SQL-миграции и RLS
+│   ├── config.toml        # Локальное окружение Supabase
+│   ├── migrations/        # SQL-миграции, ограничения и RLS
 │   ├── functions/         # Будущие Edge Functions
-│   └── tests/             # Будущие тесты БД и доступа
+│   └── tests/             # pgTAP: ограничения и доступ A/B/гостя
 ├── docs/
 │   ├── assets/            # Оформление репозитория
 │   ├── mvp.md             # Сценарии и границы первой версии
@@ -91,6 +92,7 @@ AutoLog/
 │   ├── integration.md     # Черновик контракта для Android
 │   └── roadmap.md         # Этапы и критерии готовности
 ├── .github/               # Шаблоны задач и pull request
+├── package.json           # Supabase CLI и команды разработки
 └── CONTRIBUTING.md        # Правила совместной работы
 ```
 
@@ -107,7 +109,7 @@ cd AutoLog
 2. Согласуйте [модель данных](docs/data-model.md) и [контракт интеграции](docs/integration.md).
 3. Возьмите задачу из [плана](docs/roadmap.md) и создайте отдельную ветку по [правилам Git](CONTRIBUTING.md).
 
-Запускаемой сборки пока нет. Инструкции по окружению будут дополняться вместе с кодом: [Android](app/README.md) и [Supabase](supabase/README.md).
+Android-сборки пока нет. Для локальной БД нужны Node.js 24+ и запущенный Docker; установка и команды `db:start`, `db:reset`, `db:lint`, `db:test` описаны в [инструкции Supabase](supabase/README.md). План запуска клиента — в [Android README](app/README.md).
 
 ## Документация
 

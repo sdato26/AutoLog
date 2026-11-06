@@ -1,0 +1,16 @@
+{
+  "name": "autolog",
+  "private": true,
+  "description": "Инструменты разработки Supabase для AutoLog",
+  "scripts": {
+    "db:start": "supabase db start --network-id autolog-local",
+    "supabase:start": "supabase start --network-id autolog-local",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset --network-id autolog-local",
+    "db:lint": "supabase db lint --network-id autolog-local --schema public,private --level warning --fail-on warning",
+    "db:test": "supabase test db --network-id autolog-local"
+  },
+  "devDependencies": {
+    "supabase": "3.0.0"
+  }
+}
