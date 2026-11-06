@@ -1,0 +1,44 @@
+# macOS / Windows
+.DS_Store
+Thumbs.db
+
+# IDE and local Android settings
+.idea/
+*.iml
+.vscode/
+local.properties
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Gradle / Android build output
+.gradle/
+.kotlin/
+**/build/
+*.apk
+*.aab
+*.apks
+
+# Signing keys
+*.jks
+*.keystore
+keystore.properties
+
+# Credentials and personal environments
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.p12
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+supabase/functions/.env
+
+# Dependencies, logs and generated coverage
+node_modules/
+coverage/
+*.log

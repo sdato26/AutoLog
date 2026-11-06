@@ -1,0 +1,42 @@
+name: Задача
+description: Реализация части AutoLog с понятным результатом
+title: "[Задача] "
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Направление
+      options:
+        - Данные / Supabase
+        - Android
+        - Интеграция
+        - Документация / процесс
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Ожидаемый результат
+      description: Что должно работать после выполнения задачи?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Объём работы
+      description: Конкретные изменения и связанные документы или задачи.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Критерии готовности
+      description: Какие сценарии и ограничения нужно проверить?
+      placeholder: "- [ ] Основной сценарий работает\n- [ ] Ошибки обработаны\n- [ ] Контракт обновлён"
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Зависимости и влияние на вторую часть
+      description: Что требуется от другого участника и что изменится для него?
