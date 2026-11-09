@@ -37,6 +37,8 @@ jobs:
           cache: npm
       - name: Install pinned Supabase CLI
         run: npm ci --no-audit --no-fund
+      - name: Check and test VIN functions
+        run: npm run edge:check && npm run edge:test
       - name: Create local Docker network
         run: docker network create --driver bridge --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 autolog-local
       - name: Start local Supabase database
