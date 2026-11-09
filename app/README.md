@@ -1,6 +1,6 @@
 # Android-приложение
 
-Зона ответственности Android-разработчика. Планируемый стек: **Kotlin + Jetpack Compose**.
+Дима отвечает за Android-приложение. Планируемый стек: **Kotlin + Jetpack Compose**.
 
 Здесь появится модуль `app/`. Корневые файлы Android-проекта — Gradle Wrapper, `settings.gradle.kts`, корневой `build.gradle.kts`, `gradle/` — размещаются в корне репозитория, рядом с `supabase/` и `docs/`.
 

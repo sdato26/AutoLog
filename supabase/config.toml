@@ -65,3 +65,11 @@ secure_password_change = true
 
 [analytics]
 enabled = false
+
+# Validate the caller against Supabase Auth inside both functions, for legacy
+# and asymmetric user tokens. A publishable key alone never authorizes a request.
+[functions.decode-vin]
+verify_jwt = false
+
+[functions.create-car]
+verify_jwt = false
