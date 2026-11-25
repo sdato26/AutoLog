@@ -3,36 +3,16 @@ package com.autolog.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import com.autolog.app.navigation.AutoLogNavHost
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    AutoLogHomeScreen()
-                }
+                AutoLogNavHost()
             }
         }
-    }
-}
-
-@Composable
-fun AutoLogHomeScreen(modifier: Modifier = Modifier) {
-    Text(text = "AutoLog", modifier = modifier)
-}
-
-@Preview(showBackground = true)
-@Composable
-fun AutoLogHomeScreenPreview() {
-    MaterialTheme {
-        AutoLogHomeScreen()
     }
 }
