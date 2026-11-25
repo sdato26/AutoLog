@@ -81,3 +81,12 @@ verify_jwt = false
 
 [functions.delete-car]
 verify_jwt = false
+
+[functions.complete-document-upload]
+verify_jwt = false
+
+[functions.delete-document]
+verify_jwt = false
+
+[functions.download-document]
+verify_jwt = false

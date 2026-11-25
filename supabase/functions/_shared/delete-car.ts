@@ -1,8 +1,7 @@
 import { ApiError, asObject, invalidInput, uuidFormat } from "./http.ts";
 import { serverHeaders, supabaseRequest } from "./supabase.ts";
 
-const storageFailure = () =>
-    new ApiError(503, "STORAGE_UNAVAILABLE", "Повторите удаление автомобиля.", true);
+import { documentRpc, removeDocumentFiles } from "./documents.ts";
 
 async function nextBatch(owner: string, carId: string): Promise<string[]> {
     const failure = new ApiError(503, "DATABASE_UNAVAILABLE", "База данных недоступна.", true);
@@ -25,23 +24,16 @@ async function nextBatch(owner: string, carId: string): Promise<string[]> {
     return data;
 }
 
-async function removeFiles(paths: string[]): Promise<void> {
-    const failure = storageFailure();
-    const response = await supabaseRequest("/storage/v1/object/car-documents", {
-        method: "DELETE",
-        headers: serverHeaders(),
-        body: JSON.stringify({ prefixes: paths }),
-    }, failure);
-    // The next DB call sees which files actually remain, including after a partial removal.
-    if (!response.ok) throw failure;
-    await response.body?.cancel();
+async function cleanBatch(paths: string[], owner: string, carId: string) {
+    await removeDocumentFiles(paths);
+    await documentRpc("ack_car_document_cleanup", { p_user_id: owner, p_car_id: carId, p_paths: paths });
 }
 
 export async function deleteCar(
     owner: string,
     body: Record<string, unknown>,
     advance = nextBatch,
-    remove = removeFiles,
+    remove = cleanBatch,
 ) {
     if (Object.keys(body).length !== 1 || typeof body.car_id !== "string" || !uuidFormat.test(body.car_id)) {
         invalidInput("Укажите только UUID автомобиля в car_id.");
@@ -52,7 +44,7 @@ export async function deleteCar(
         const paths = await advance(owner, carId);
         if (paths.length === 0) return { car_id: carId, deleted: true };
         if (batch === 5) break;
-        await remove(paths);
+        await remove(paths, owner, carId);
     }
     throw new ApiError(503, "DELETION_IN_PROGRESS", "Повторите запрос, чтобы закончить удаление.", true);
 }

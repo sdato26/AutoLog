@@ -42,6 +42,7 @@ export function authenticatedPost(
             const body = asObject(await request.json().catch(() => null));
             if (!body) invalidInput("Ожидается объект JSON.");
             const data = await run(userId, body);
+            if (data instanceof Response) return data;
             return Response.json({ data }, { headers });
         } catch (error) {
             const problem = error instanceof ApiError ? error : new ApiError(

@@ -8,10 +8,11 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset --network-id autolog-local",
     "db:lint": "supabase db lint --network-id autolog-local --schema public,private --level warning --fail-on warning",
+    "test:documents": "node supabase/tests/http/documents.mjs",
     "test:delete-car": "node supabase/tests/http/delete-car.mjs",
     "db:test": "supabase test db --network-id autolog-local",
-    "edge:check": "deno check supabase/functions/decode-vin/index.ts supabase/functions/create-car/index.ts supabase/functions/delete-car/index.ts",
-    "edge:test": "deno test supabase/functions/_shared/vin_test.ts supabase/functions/_shared/delete-car_test.ts"
+    "edge:check": "deno check supabase/functions/decode-vin/index.ts supabase/functions/create-car/index.ts supabase/functions/delete-car/index.ts supabase/functions/complete-document-upload/index.ts supabase/functions/delete-document/index.ts supabase/functions/download-document/index.ts",
+    "edge:test": "deno test supabase/functions/_shared/vin_test.ts supabase/functions/_shared/delete-car_test.ts supabase/functions/_shared/documents_test.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

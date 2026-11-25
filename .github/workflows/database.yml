@@ -53,6 +53,8 @@ jobs:
         run: |
           npx supabase seed buckets --network-id autolog-local
           npm run test:delete-car
+      - name: Verify private PDF upload, download and cancellation
+        run: npm run test:documents
       - name: Stop local Supabase
         if: always()
         run: npm run db:stop
