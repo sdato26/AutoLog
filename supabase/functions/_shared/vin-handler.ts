@@ -1,13 +1,4 @@
-export class ApiError extends Error {
-    constructor(
-        readonly status: number,
-        readonly code: string,
-        message: string,
-        readonly retryable = false,
-    ) {
-        super(message);
-    }
-}
+import { ApiError, authenticatedPost, invalidInput, uuidFormat } from "./http.ts";
 
 export interface DecodedVin {
     vin: string;
@@ -39,19 +30,6 @@ export interface VinServices {
         input: CarInput,
         decoded: DecodedVin | null,
     ): Promise<object | null>;
-}
-
-export function asObject(value: unknown): Record<string, unknown> | null {
-    return value !== null && typeof value === "object" && !Array.isArray(value)
-        ? value as Record<string, unknown>
-        : null;
-}
-
-export const uuidFormat =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function invalidInput(message: string): never {
-    throw new ApiError(400, "VALIDATION_ERROR", message);
 }
 
 function normalizeVin(input: unknown): string {
@@ -106,63 +84,33 @@ function carInput(body: Record<string, unknown>, vin: string): CarInput {
 }
 
 export function vinHandler(mode: "decode" | "create", services: VinServices) {
-    return async (request: Request): Promise<Response> => {
-        const headers = { "Cache-Control": "no-store" };
-        try {
-            if (request.method !== "POST") {
-                return Response.json({
-                    error: {
-                        code: "METHOD_NOT_ALLOWED",
-                        message: "Используйте POST.",
-                        retryable: false,
-                    },
-                }, { status: 405, headers: { ...headers, Allow: "POST" } });
-            }
-            const userId = await services.authenticate(request);
-            const body = asObject(await request.json().catch(() => null));
-            if (!body) invalidInput("Ожидается объект JSON.");
-            const keys = mode === "decode" ? ["vin"] : [
-                "id",
-                "vin",
-                "license_plate",
-                "initial_mileage",
-                "recorded_on",
-            ];
-            if (Object.keys(body).some((key) => !keys.includes(key))) {
-                invalidInput("В запросе есть неподдерживаемые поля.");
-            }
-            const vin = normalizeVin(body.vin);
-            if (mode === "decode") {
-                return Response.json({ data: await services.decode(vin) }, {
-                    headers,
-                });
-            }
-            const input = carInput(body, vin);
-            const existing = await services.save(userId, input, null);
-            const data = existing ??
-                await services.save(userId, input, await services.decode(vin));
-            if (!data) {
-                throw new ApiError(
-                    503,
-                    "DATABASE_UNAVAILABLE",
-                    "Не удалось сохранить автомобиль.",
-                    true,
-                );
-            }
-            return Response.json({ data }, { headers });
-        } catch (error) {
-            const problem = error instanceof ApiError ? error : new ApiError(
-                500,
-                "INTERNAL_ERROR",
-                "Не удалось выполнить запрос.",
-            );
-            return Response.json({
-                error: {
-                    code: problem.code,
-                    message: problem.message,
-                    retryable: problem.retryable,
-                },
-            }, { status: problem.status, headers });
+    return authenticatedPost(services.authenticate, async (userId, body) => {
+        const keys = mode === "decode" ? ["vin"] : [
+            "id",
+            "vin",
+            "license_plate",
+            "initial_mileage",
+            "recorded_on",
+        ];
+        if (Object.keys(body).some((key) => !keys.includes(key))) {
+            invalidInput("В запросе есть неподдерживаемые поля.");
         }
-    };
+        const vin = normalizeVin(body.vin);
+        if (mode === "decode") {
+            return await services.decode(vin);
+        }
+        const input = carInput(body, vin);
+        const existing = await services.save(userId, input, null);
+        const data = existing ??
+            await services.save(userId, input, await services.decode(vin));
+        if (!data) {
+            throw new ApiError(
+                503,
+                "DATABASE_UNAVAILABLE",
+                "Не удалось сохранить автомобиль.",
+                true,
+            );
+        }
+        return data;
+    });
 }

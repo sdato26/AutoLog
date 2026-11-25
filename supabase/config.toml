@@ -39,6 +39,11 @@ port = 54324
 enabled = true
 file_size_limit = "10MiB"
 
+[storage.buckets.car-documents]
+public = false
+file_size_limit = "10MiB"
+allowed_mime_types = ["application/pdf"]
+
 [storage.s3_protocol]
 enabled = false
 
@@ -66,10 +71,13 @@ secure_password_change = true
 [analytics]
 enabled = false
 
-# Validate the caller against Supabase Auth inside both functions, for legacy
+# Validate the caller against Supabase Auth inside the functions, for legacy
 # and asymmetric user tokens. A publishable key alone never authorizes a request.
 [functions.decode-vin]
 verify_jwt = false
 
 [functions.create-car]
+verify_jwt = false
+
+[functions.delete-car]
 verify_jwt = false

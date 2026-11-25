@@ -1,5 +1,6 @@
 import { deepEqual, equal, rejects } from "node:assert/strict";
-import { ApiError, vinHandler } from "./vin-handler.ts";
+import { ApiError } from "./http.ts";
+import { vinHandler } from "./vin-handler.ts";
 import type { CarInput, VinServices } from "./vin-handler.ts";
 import { decodeVpic } from "./vin-services.ts";
 
