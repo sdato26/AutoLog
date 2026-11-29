@@ -14,6 +14,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.autolog.app.ui.screens.AddCarScreen
 import com.autolog.app.ui.screens.CarsScreen
 import com.autolog.app.ui.screens.HistoryScreen
 import com.autolog.app.ui.screens.SettingsScreen
@@ -51,7 +52,19 @@ fun AutoLogNavHost() {
             startDestination = BottomNavItem.Cars.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(BottomNavItem.Cars.route) { CarsScreen() }
+            composable(BottomNavItem.Cars.route) {
+                CarsScreen(onAddCarClick = { navController.navigate("add_car") })
+            }
+            composable("add_car") {
+                AddCarScreen(
+                    onSaved = {
+                        navController.popBackStack()
+                    },
+                    onCancel = {
+                        navController.popBackStack()
+                    }
+                )
+            }
             composable(BottomNavItem.History.route) { HistoryScreen() }
             composable(BottomNavItem.Settings.route) { SettingsScreen() }
         }
