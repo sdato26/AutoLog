@@ -17,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import com.autolog.app.ui.screens.AddCarScreen
 import com.autolog.app.ui.screens.CarsScreen
 import com.autolog.app.ui.screens.HistoryScreen
+import com.autolog.app.ui.screens.LoginScreen
 import com.autolog.app.ui.screens.SettingsScreen
 
 @Composable
@@ -49,9 +50,18 @@ fun AutoLogNavHost() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = BottomNavItem.Cars.route,
+            startDestination = "login",
             modifier = Modifier.padding(innerPadding)
         ) {
+            composable("login") {
+                LoginScreen(
+                    onLoginSuccess = {
+                        navController.navigate(BottomNavItem.Cars.route) {
+                            popUpTo("login") { inclusive = true }
+                        }
+                    }
+                )
+            }
             composable(BottomNavItem.Cars.route) {
                 CarsScreen(onAddCarClick = { navController.navigate("add_car") })
             }
