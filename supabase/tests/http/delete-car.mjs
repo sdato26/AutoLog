@@ -13,7 +13,7 @@ export async function checkDeleteCar(origin, publicKey, serverKey) {
         assert.equal((await erase(guest, a.car, [401])).error.code, "UNAUTHORIZED");
         assert.equal((await erase(b.auth, a.car, [404])).error.code, "NOT_FOUND");
         assert.equal((await erase(b.auth, randomUUID(), [404])).error.code, "NOT_FOUND");
-        assert.deepEqual(await readFile(a.file), Buffer.from(pdf));
+        assert.deepEqual(await readFile(a.file), pdf);
         for (const credentials of [b.auth, guest]) {
             await request("GET", "/storage/v1/object/authenticated/car-documents/" + a.file,
                 credentials, undefined, [400, 401, 403, 404]);
@@ -40,8 +40,8 @@ export async function checkDeleteCar(origin, publicKey, serverKey) {
             assert.match(JSON.stringify(missing), /not found|NoSuchKey/i);
         }
         assert.deepEqual(await rows("cars", b.car), [{ id: b.car }]);
-        assert.deepEqual(await readFile(b.file), Buffer.from(pdf));
-        assert.equal(await readFile(b.orphan), pdf);
+        assert.deepEqual(await readFile(b.file), pdf);
+        assert.deepEqual(await readFile(b.orphan), pdf);
         assert.deepEqual(await erase(b.auth, b.car), { data: { car_id: b.car, deleted: true } });
     });
     console.log("delete-car: owner, second account, guest, retry, concurrent requests, SQL and Storage cleanup passed");

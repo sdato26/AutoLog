@@ -28,7 +28,7 @@ export function requestFor(origin) {
 // Exercise the real Auth, Edge, PostgREST and Storage APIs with disposable data.
 export async function withCars(origin, publicKey, serverKey, run) {
     const bucket = "/storage/v1/object/car-documents";
-    const pdf = "%PDF-1.4\n%AutoLog deletion fixture\n%%EOF\n";
+    const pdf = Buffer.from("%PDF-1.4\n%AutoLog deletion fixture\n%%EOF\n");
     const admin = { apikey: serverKey };
     if (!serverKey.startsWith("sb_secret_")) admin.Authorization = "Bearer " + serverKey;
     const guest = { apikey: publicKey };
