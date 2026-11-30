@@ -2,17 +2,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID, randomBytes } from "node:crypto";
 
-// Exercise the real Auth, Edge, PostgREST and Storage APIs with disposable data.
-export async function withCars(origin, publicKey, serverKey, run) {
-    const bucket = "/storage/v1/object/car-documents";
-    const pdf = "%PDF-1.4\n%AutoLog deletion fixture\n%%EOF\n";
-    const admin = { apikey: serverKey };
-    if (!serverKey.startsWith("sb_secret_")) admin.Authorization = "Bearer " + serverKey;
-    const guest = { apikey: publicKey };
-    const fixtures = [];
-
-    async function request(method, path, headers, body, expected = [200]) {
-        const raw = typeof body === "string";
+export function requestFor(origin) {
+    return async function request(method, path, headers, body, expected = [200]) {
+        const raw = typeof body === "string" || Buffer.isBuffer(body);
         const response = await fetch(origin + path, {
             method,
             headers: { "Content-Type": raw ? "application/pdf" : "application/json", ...headers },
@@ -20,10 +12,29 @@ export async function withCars(origin, publicKey, serverKey, run) {
             redirect: "error",
             signal: AbortSignal.timeout(30000),
         });
-        assert.ok(expected.includes(response.status), method + " " + path + " returned " + response.status);
+        if (!expected.includes(response.status)) {
+            const problem = await response.json().catch(() => null);
+            const code = problem?.error?.code ?? problem?.code ?? problem?.error_code;
+            throw new Error(method + " " + path + " returned " + response.status + (code ? " (" + code + ")" : ""));
+        }
+        if (response.headers.get("content-type")?.split(";")[0] === "application/pdf") {
+            return Buffer.from(await response.arrayBuffer());
+        }
         const text = await response.text();
         return text && response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text;
-    }
+    };
+}
+
+// Exercise the real Auth, Edge, PostgREST and Storage APIs with disposable data.
+export async function withCars(origin, publicKey, serverKey, run) {
+    const bucket = "/storage/v1/object/car-documents";
+    const pdf = Buffer.from("%PDF-1.4\n%AutoLog deletion fixture\n%%EOF\n");
+    const admin = { apikey: serverKey };
+    if (!serverKey.startsWith("sb_secret_")) admin.Authorization = "Bearer " + serverKey;
+    const guest = { apikey: publicKey };
+    const fixtures = [];
+
+    const request = requestFor(origin);
 
     async function fixture() {
         const email = "autolog-delete-" + randomUUID() + "@example.com";
