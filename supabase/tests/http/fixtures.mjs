@@ -2,6 +2,29 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID, randomBytes } from "node:crypto";
 
+export function requestFor(origin) {
+    return async function request(method, path, headers, body, expected = [200]) {
+        const raw = typeof body === "string" || Buffer.isBuffer(body);
+        const response = await fetch(origin + path, {
+            method,
+            headers: { "Content-Type": raw ? "application/pdf" : "application/json", ...headers },
+            body: raw ? body : JSON.stringify(body),
+            redirect: "error",
+            signal: AbortSignal.timeout(30000),
+        });
+        if (!expected.includes(response.status)) {
+            const problem = await response.json().catch(() => null);
+            const code = problem?.error?.code ?? problem?.code ?? problem?.error_code;
+            throw new Error(method + " " + path + " returned " + response.status + (code ? " (" + code + ")" : ""));
+        }
+        if (response.headers.get("content-type")?.split(";")[0] === "application/pdf") {
+            return Buffer.from(await response.arrayBuffer());
+        }
+        const text = await response.text();
+        return text && response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text;
+    };
+}
+
 // Exercise the real Auth, Edge, PostgREST and Storage APIs with disposable data.
 export async function withCars(origin, publicKey, serverKey, run) {
     const bucket = "/storage/v1/object/car-documents";
@@ -11,19 +34,7 @@ export async function withCars(origin, publicKey, serverKey, run) {
     const guest = { apikey: publicKey };
     const fixtures = [];
 
-    async function request(method, path, headers, body, expected = [200]) {
-        const raw = typeof body === "string";
-        const response = await fetch(origin + path, {
-            method,
-            headers: { "Content-Type": raw ? "application/pdf" : "application/json", ...headers },
-            body: raw ? body : JSON.stringify(body),
-            redirect: "error",
-            signal: AbortSignal.timeout(30000),
-        });
-        assert.ok(expected.includes(response.status), method + " " + path + " returned " + response.status);
-        const text = await response.text();
-        return text && response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text;
-    }
+    const request = requestFor(origin);
 
     async function fixture() {
         const email = "autolog-delete-" + randomUUID() + "@example.com";
