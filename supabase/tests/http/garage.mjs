@@ -54,6 +54,19 @@ export async function checkGarage(origin, publicKey, email, password) {
             [{ category: "parking", amount_minor: 15000, currency: "RUB" }]);
         assert.deepEqual(await list("cars", "id=eq." + car + "&select=vin,current_mileage"),
             [{ vin, current_mileage: reading.mileage }]);
+        const historyQuery = filter + "&select=event_type,event_date,id&order=event_date.desc,event_type.asc,id.desc&limit=2";
+        const firstPage = await list("car_history", historyQuery);
+        assert.deepEqual(firstPage, [
+            { event_type: "expense", event_date: expense.spent_on, id: expense.id },
+            { event_type: "mileage", event_date: reading.recorded_on, id: reading.id },
+        ]);
+        const { event_date: date, event_type: type, id } = firstPage.at(-1);
+        const after = `(event_date.lt.${date},and(event_date.eq.${date},event_type.gt.${type}),` +
+            `and(event_date.eq.${date},event_type.eq.${type},id.lt.${id}))`;
+        assert.deepEqual(await list("car_history", historyQuery + "&or=" + after), [
+            { event_type: "service", event_date: service.performed_on, id: service.id },
+            { event_type: "mileage", event_date: form.recorded_on, id: saved.initial_mileage_record.id },
+        ]);
         console.log("Два показания пробега, ТО на 4 500 ₽ и парковка на 150 ₽ сохранены.");
 
         const slot = await post("/rest/v1/rpc/begin_document_upload", { id: documentId, car_id: car,
@@ -69,6 +82,7 @@ export async function checkGarage(origin, publicKey, email, password) {
         assert.deepEqual(await deleteCar(), receipt);
         cleanupNeeded = false;
         assert.deepEqual(await list("cars", "id=eq." + car + "&select=id"), []);
+        assert.deepEqual(await list("car_history", historyQuery), []);
         assert.equal((await edge("download-document", document, [404])).error.code, "NOT_FOUND");
         console.log("Машина удалена. Карточка и PDF больше недоступны.");
     } finally {
