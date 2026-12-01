@@ -54,6 +54,11 @@ export async function checkGarage(origin, publicKey, email, password) {
             [{ category: "parking", amount_minor: 15000, currency: "RUB" }]);
         assert.deepEqual(await list("cars", "id=eq." + car + "&select=vin,current_mileage"),
             [{ vin, current_mileage: reading.mileage }]);
+        const spending = (date_from, date_to) => post("/rest/v1/rpc/get_car_spending", { car_id: car, date_from, date_to });
+        assert.deepEqual(await spending("2026-11-01", "2026-11-30"), {
+            service_minor: "450000", expense_minor: "15000", total_minor: "465000", unpriced_services: 0, currency: "RUB",
+        });
+        assert.equal((await spending(expense.spent_on, expense.spent_on)).total_minor, "15000");
         const historyQuery = filter + "&select=event_type,event_date,id&order=event_date.desc,event_type.asc,id.desc&limit=2";
         const firstPage = await list("car_history", historyQuery);
         assert.deepEqual(firstPage, [
