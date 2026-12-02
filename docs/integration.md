@@ -84,7 +84,7 @@ SUPABASE_PUBLISHABLE_KEY=<Publishable key>
 }
 ```
 
-Поле `provider` обозначает источник. Для поддерживаемых кодов LADA это `lada_model_code`, для vPIC — `nhtsa_vpic`. Поле `year` содержит модельный год. [Покрытие VIN](vin-coverage.md)
+Поле `provider` обозначает источник. Для поддерживаемых кодов LADA это `lada_model_code`, для vPIC — `nhtsa_vpic`, для дополнительного источника — `cardog`. Поле `year` содержит модельный год. [Покрытие VIN](vin-coverage.md)
 
 Пример нормализованного ответа для публичного демонстрационного VIN:
 
@@ -328,6 +328,7 @@ Edge Functions возвращают ошибки в следующем форм�
 | 429 | `RATE_LIMITED` | Предложить повторить позже |
 | 405 | `METHOD_NOT_ALLOWED` | Использовать POST |
 | 500 | `INTERNAL_ERROR` | Сообщить о сбое |
+| 503 | `VIN_QUOTA_EXHAUSTED` | Сообщить об исчерпании квоты, сохранить ввод. Автоматический повтор сразу после ответа не поможет |
 | 502/503/504 | `VIN_PROVIDER_ERROR`, `AUTH_UNAVAILABLE`, `DATABASE_UNAVAILABLE`, `UPSTREAM_TIMEOUT` | Сохранить ввод и дать повторить безопасный запрос |
 
 Auth, Data API, RPC и Storage имеют собственные форматы ошибок; единый JSON выше к ним автоматически не применяется. Android Repository преобразует ошибки SDK и ограничения БД в понятные состояния UI.
