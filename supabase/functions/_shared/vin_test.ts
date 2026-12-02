@@ -1,3 +1,4 @@
+import { decodeLada } from "./lada.ts";
 import { deepEqual, equal, rejects } from "node:assert/strict";
 import { ApiError } from "./http.ts";
 import { vinHandler } from "./vin-handler.ts";
@@ -181,4 +182,32 @@ Deno.test("provider failure does not attempt a database write", async () => {
     const response = await handler(request(input));
     equal(response.status, 504);
     equal((await response.json()).error.retryable, true);
+});
+
+Deno.test("LADA decodes only listed model codes and modern model years", () => {
+    for (
+        const [vin, model, year] of [
+            ["XTA219040N0000001", "Granta", 2022],
+            ["XTA219140V0000001", "Granta", 2027],
+            ["XTAGFL150S0000001", "Vesta", 2025],
+            ["XTAGFK150T0000001", "Vesta", 2026],
+        ] as const
+    ) {
+        const car = decodeLada(vin);
+        deepEqual(
+            [car?.vin, car?.brand, car?.model, car?.year, car?.provider],
+            [vin, "LADA", model, year, "lada_model_code"],
+        );
+        deepEqual(Object.values(car!.specifications), [null, null, null, null]);
+    }
+    for (
+        const vin of [
+            "XTA219240N0000001",
+            "XTAGFK999T0000001",
+            "XTB219140V0000001",
+            "XTA219140B0000001",
+            "XTA219140W0000001",
+            "XTA219140V0X00001",
+        ]
+    ) deepEqual(decodeLada(vin), null);
 });
