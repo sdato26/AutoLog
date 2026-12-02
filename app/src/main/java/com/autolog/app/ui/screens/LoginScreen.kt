@@ -12,6 +12,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun LoginScreen(
+    onDemoClick: () -> Unit,
     onLoginSuccess: () -> Unit
 ) {
     val viewModel: LoginViewModel = viewModel()
@@ -97,9 +100,10 @@ fun LoginScreen(
                 Text("Войти")
             }
         }
+        TextButton(onClick = onDemoClick) { Text("Посмотреть демо-гараж") }
     }
 
-    if (uiState == LoginUiState.Success) {
-        onLoginSuccess()
+    LaunchedEffect(uiState) {
+        if (uiState == LoginUiState.Success) onLoginSuccess()
     }
 }
