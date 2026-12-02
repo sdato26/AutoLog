@@ -1,4 +1,5 @@
 import { ApiError, asObject } from "./http.ts";
+import { decodeLada } from "./lada.ts";
 import { authenticate, serverHeaders, supabaseRequest } from "./supabase.ts";
 import type { CarInput, DecodedVin, VinServices } from "./vin-handler.ts";
 
@@ -161,5 +162,9 @@ async function save(
 }
 
 export function vinServices(): VinServices {
-    return { authenticate, decode: decodeVpic, save };
+    return {
+        authenticate,
+        decode: async (vin) => decodeLada(vin) ?? await decodeVpic(vin),
+        save,
+    };
 }
