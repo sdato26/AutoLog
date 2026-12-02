@@ -1,4 +1,6 @@
-import { ApiError, asObject, uuidFormat } from "./vin-handler.ts";
+import { ApiError, asObject } from "./http.ts";
+import { decodeLada } from "./lada.ts";
+import { authenticate, serverHeaders, supabaseRequest } from "./supabase.ts";
 import type { CarInput, DecodedVin, VinServices } from "./vin-handler.ts";
 
 function optionalText(value: unknown): string | null {
@@ -12,15 +14,27 @@ export async function decodeVpic(
     vin: string,
     fetcher: typeof fetch = fetch,
 ): Promise<DecodedVin> {
-    const url = "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/" +
-        encodeURIComponent(vin) +
-        "?format=json";
+    return await decodeProfile(vin, "nhtsa_vpic", fetcher);
+}
+
+// Cardog exposes the same DecodeVinValues fields through its documented vPIC profile.
+async function decodeProfile(
+    vin: string,
+    provider: "nhtsa_vpic" | "cardog",
+    fetcher: typeof fetch,
+    headers?: HeadersInit,
+): Promise<DecodedVin> {
+    const encoded = encodeURIComponent(vin);
+    const url = provider === "nhtsa_vpic"
+        ? "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/" + encoded +
+            "?format=json"
+        : "https://api.cardog.app/v2/vin/" + encoded + "?profile=vpic";
     const signal = AbortSignal.timeout(5000);
     const providerError = () =>
         new ApiError(502, "VIN_PROVIDER_ERROR", "VIN-сервис недоступен.", true);
     let response: Response;
     try {
-        response = await fetcher(url, { signal, redirect: "error" });
+        response = await fetcher(url, { signal, redirect: "error", headers });
     } catch {
         if (signal.aborted) {
             throw new ApiError(
@@ -38,6 +52,20 @@ export async function decodeVpic(
             "RATE_LIMITED",
             "VIN-сервис просит повторить запрос позже.",
             true,
+        );
+    }
+    if (provider === "cardog" && response.status === 402) {
+        throw new ApiError(
+            503,
+            "VIN_QUOTA_EXHAUSTED",
+            "Бесплатный лимит VIN-сервиса исчерпан.",
+        );
+    }
+    if (provider === "cardog" && response.status === 404) {
+        throw new ApiError(
+            422,
+            "VIN_INCOMPLETE",
+            "VIN-сервис не нашёл автомобиль.",
         );
     }
     if (!response.ok) throw providerError();
@@ -88,85 +116,8 @@ export async function decodeVpic(
                 : null,
             transmission: optionalText(result?.TransmissionStyle),
         },
-        provider: "nhtsa_vpic",
+        provider,
     };
-}
-
-function apiKey(map: string, legacy: string): string {
-    const raw = Deno.env.get(map);
-    if (raw) {
-        const key = asObject(JSON.parse(raw))?.default;
-        if (typeof key === "string" && key) return key;
-    }
-    const key = Deno.env.get(legacy);
-    if (!key) {
-        throw new ApiError(500, "INTERNAL_ERROR", "Supabase не настроен.");
-    }
-    return key;
-}
-
-async function supabaseRequest(
-    path: string,
-    init: RequestInit,
-    failure: ApiError,
-): Promise<Response> {
-    const base = Deno.env.get("SUPABASE_URL");
-    if (!base) {
-        throw new ApiError(500, "INTERNAL_ERROR", "Supabase не настроен.");
-    }
-    try {
-        return await fetch(base.replace(/\/$/, "") + path, {
-            ...init,
-            redirect: "error",
-            signal: AbortSignal.timeout(8000),
-        });
-    } catch {
-        throw failure;
-    }
-}
-
-async function authenticate(request: Request): Promise<string> {
-    const unauthorized = new ApiError(
-        401,
-        "UNAUTHORIZED",
-        "Войдите в аккаунт.",
-    );
-    const unavailable = new ApiError(
-        503,
-        "AUTH_UNAVAILABLE",
-        "Сервис авторизации недоступен.",
-        true,
-    );
-    const authorization = request.headers.get("Authorization");
-    if (!authorization || !/^Bearer \S+$/i.test(authorization)) {
-        throw unauthorized;
-    }
-    const response = await supabaseRequest("/auth/v1/user", {
-        headers: {
-            apikey: apiKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY"),
-            Authorization: authorization,
-        },
-    }, unavailable);
-    if (response.status === 401 || response.status === 403) throw unauthorized;
-    if (response.status === 429) {
-        throw new ApiError(
-            429,
-            "RATE_LIMITED",
-            "Повторите запрос позже.",
-            true,
-        );
-    }
-    if (!response.ok) throw unavailable;
-    const user = asObject(
-        await response.json().catch(() => {
-            throw unavailable;
-        }),
-    );
-    if (
-        typeof user?.id !== "string" || !uuidFormat.test(user.id) ||
-        user.role !== "authenticated" || user.is_anonymous === true
-    ) throw unauthorized;
-    return user.id;
 }
 
 async function save(
@@ -174,14 +125,6 @@ async function save(
     input: CarInput,
     decoded: DecodedVin | null,
 ): Promise<object | null> {
-    const key = apiKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
-    const headers = new Headers({
-        apikey: key,
-        "Content-Type": "application/json",
-    });
-    if (!key.startsWith("sb_secret_")) {
-        headers.set("Authorization", "Bearer " + key);
-    }
     const unavailable = new ApiError(
         503,
         "DATABASE_UNAVAILABLE",
@@ -190,7 +133,7 @@ async function save(
     );
     const response = await supabaseRequest("/rest/v1/rpc/create_car_from_vin", {
         method: "POST",
-        headers,
+        headers: serverHeaders(),
         body: JSON.stringify({
             p_user_id: userId,
             p_id: input.id,
@@ -244,6 +187,33 @@ async function save(
     throw unavailable;
 }
 
+export async function decodeVehicle(
+    vin: string,
+    cardogKey?: string,
+    fetcher: typeof fetch = fetch,
+): Promise<DecodedVin> {
+    const lada = decodeLada(vin);
+    if (lada) return lada;
+    try {
+        return await decodeVpic(vin, fetcher);
+    } catch (error) {
+        // Расходуем бесплатную квоту только при неполном ответе для целевого рынка.
+        if (
+            !(error instanceof ApiError) || error.code !== "VIN_INCOMPLETE" ||
+            !cardogKey || !(vin.startsWith("L") || vin.startsWith("XZG"))
+        ) throw error;
+    }
+    return await decodeProfile(vin, "cardog", fetcher, {
+        "x-api-key": cardogKey,
+        "Cardog-Version": "2026-10-26",
+    });
+}
+
 export function vinServices(): VinServices {
-    return { authenticate, decode: decodeVpic, save };
+    return {
+        authenticate,
+        decode: (vin) =>
+            decodeVehicle(vin, Deno.env.get("CARDOG_FREE_API_KEY")),
+        save,
+    };
 }

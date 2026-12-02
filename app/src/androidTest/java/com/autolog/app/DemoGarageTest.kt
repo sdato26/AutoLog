@@ -2,10 +2,10 @@ package com.autolog.app
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import com.autolog.app.data.FakeCarRepository
-import kotlinx.coroutines.runBlocking
+import com.autolog.app.data.CreateCarResponseDto
+import com.autolog.app.data.EdgeResponseDto
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -13,10 +13,10 @@ class DemoGarageTest {
     @get:Rule val app = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun onlyKnownExamplesHaveAPreview() = runBlocking {
-        assertEquals("Vesta", FakeCarRepository.decodeVin("XTAGFK150T0000001").model)
-        val missing = runCatching { FakeCarRepository.decodeVin("XTA219140T0000002") }
-        assertTrue(missing.exceptionOrNull() is NoSuchElementException)
+    fun readsCarWhenServerAlsoReturnsMileageRecord() {
+        val payload = """{"data":{"car":{"id":"test","vin":"XTAGFK150T0000001","brand":"LADA","model":"Vesta","year":2026,"current_mileage":123,"created_at":"2026-12-03","updated_at":"2026-12-03"},"initial_mileage_record":{"mileage":123}}}"""
+        val response = Json { ignoreUnknownKeys = true }.decodeFromString<EdgeResponseDto<CreateCarResponseDto>>(payload)
+        assertEquals("Vesta", response.data.car.model)
     }
 
     @Test

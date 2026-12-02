@@ -37,18 +37,24 @@ jobs:
           cache: npm
       - name: Install pinned Supabase CLI
         run: npm ci --no-audit --no-fund
-      - name: Check and test VIN functions
+      - name: Check and test Edge Functions
         run: npm run edge:check && npm run edge:test
       - name: Create local Docker network
         run: docker network create --driver bridge --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 autolog-local
-      - name: Start local Supabase database
-        run: npm run db:start
+      - name: Start local Supabase with Auth, Storage and Edge Functions
+        run: npm run supabase:start -- -x studio,postgres-meta > /dev/null
       - name: Rebuild schema from migrations
         run: npm run db:reset
       - name: Lint database functions
         run: npm run db:lint
       - name: Check constraints and access for two users and a guest
         run: npm run db:test
+      - name: Verify car deletion through Auth, Storage and Edge Functions
+        run: |
+          npx supabase seed buckets --network-id autolog-local
+          npm run test:delete-car
+      - name: Verify private PDF upload, download and cancellation
+        run: npm run test:documents
       - name: Stop local Supabase
         if: always()
         run: npm run db:stop

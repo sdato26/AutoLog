@@ -1,7 +1,9 @@
+import { decodeLada } from "./lada.ts";
 import { deepEqual, equal, rejects } from "node:assert/strict";
-import { ApiError, vinHandler } from "./vin-handler.ts";
+import { ApiError } from "./http.ts";
+import { vinHandler } from "./vin-handler.ts";
 import type { CarInput, VinServices } from "./vin-handler.ts";
-import { decodeVpic } from "./vin-services.ts";
+import { decodeVehicle, decodeVpic } from "./vin-services.ts";
 
 const vin = "1HGCM82633A004352";
 const owner = "00000000-0000-0000-0000-000000000001";
@@ -180,4 +182,122 @@ Deno.test("provider failure does not attempt a database write", async () => {
     const response = await handler(request(input));
     equal(response.status, 504);
     equal((await response.json()).error.retryable, true);
+});
+
+Deno.test("LADA decodes only listed model codes and modern model years", () => {
+    for (
+        const [vin, model, year] of [
+            ["XTA219040N0000001", "Granta", 2022],
+            ["XTA219140V0000001", "Granta", 2027],
+            ["XTAGFL150S0000001", "Vesta", 2025],
+            ["XTAGFK150T0000001", "Vesta", 2026],
+        ] as const
+    ) {
+        const car = decodeLada(vin);
+        deepEqual(
+            [car?.vin, car?.brand, car?.model, car?.year, car?.provider],
+            [vin, "LADA", model, year, "lada_model_code"],
+        );
+        deepEqual(Object.values(car!.specifications), [null, null, null, null]);
+    }
+    for (
+        const vin of [
+            "XTA219240N0000001",
+            "XTAGFK999T0000001",
+            "XTB219140V0000001",
+            "XTA219140B0000001",
+            "XTA219140W0000001",
+            "XTA219140V0X00001",
+        ]
+    ) deepEqual(decodeLada(vin), null);
+});
+
+const chineseVin = "LNNBBDAT3SD000001";
+const unavailableModel = (vin: string) =>
+    Response.json({ Results: [{ VIN: vin, ErrorCode: "7", Model: "" }] });
+
+Deno.test("Cardog receives the key only on its own request and only after an incomplete vPIC result", async () => {
+    const hosts: string[] = [];
+    const fetcher: typeof fetch = async (input, init) => {
+        const url = new URL(String(input));
+        hosts.push(url.host);
+        const headers = new Headers(init?.headers);
+        equal(init?.redirect, "error");
+        if (url.host === "vpic.nhtsa.dot.gov") {
+            equal(headers.has("x-api-key"), false);
+            return unavailableModel(chineseVin);
+        }
+        equal(url.host, "api.cardog.app");
+        equal(url.pathname, "/v2/vin/" + chineseVin);
+        equal(url.search, "?profile=vpic");
+        equal(headers.get("x-api-key"), "test-only");
+        return Response.json({
+            Results: [{
+                VIN: chineseVin,
+                Make: "Chery",
+                Model: "Tiggo 7",
+                ModelYear: "2025",
+                ErrorCode: "0",
+            }],
+        });
+    };
+    const car = await decodeVehicle(chineseVin, "test-only", fetcher);
+    deepEqual([car.provider, car.brand, car.model, car.year], [
+        "cardog",
+        "Chery",
+        "Tiggo 7",
+        2025,
+    ]);
+    deepEqual(hosts, ["vpic.nhtsa.dot.gov", "api.cardog.app"]);
+});
+
+Deno.test("LADA, successful primary decodes, missing keys and unrelated VINs use no Cardog quota", async () => {
+    const noNetwork = () => {
+        throw new Error("unexpected network call");
+    };
+    equal(
+        (await decodeVehicle("XTA219040N0000001", "test", noNetwork)).model,
+        "Granta",
+    );
+    let requests = 0;
+    const fetcher: typeof fetch = async (input) => {
+        equal(new URL(String(input)).host, "vpic.nhtsa.dot.gov");
+        requests++;
+        return unavailableModel(chineseVin);
+    };
+    await rejects(decodeVehicle(chineseVin, undefined, fetcher), {
+        code: "VIN_INCOMPLETE",
+    });
+    await rejects(decodeVehicle(vin, "test", fetcher), {
+        code: "VIN_INCOMPLETE",
+    });
+    equal(requests, 2);
+    equal(
+        (await decodeVehicle(
+            chineseVin,
+            "test",
+            provider({ ...record, VIN: chineseVin }),
+        )).provider,
+        "nhtsa_vpic",
+    );
+});
+
+Deno.test("Cardog distinguishes missing data, quota, throttling and upstream failures", async () => {
+    for (
+        const [status, code] of [
+            [404, "VIN_INCOMPLETE"],
+            [402, "VIN_QUOTA_EXHAUSTED"],
+            [429, "RATE_LIMITED"],
+            [401, "VIN_PROVIDER_ERROR"],
+            [200, "VIN_INCOMPLETE"],
+        ] as const
+    ) {
+        const fetcher: typeof fetch = async (input) =>
+            new URL(String(input)).host === "vpic.nhtsa.dot.gov"
+                ? unavailableModel(chineseVin)
+                : status === 200
+                ? unavailableModel(chineseVin)
+                : new Response(null, { status });
+        await rejects(decodeVehicle(chineseVin, "test", fetcher), { code });
+    }
 });

@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -69,7 +70,9 @@ fun AddCarScreen(
                 )
                 is AddCarUiState.Saving -> SavingStep()
                 is AddCarUiState.Done -> {
-                    onSaved()
+                    LaunchedEffect(Unit) {
+                        onSaved()
+                    }
                 }
             }
         }
@@ -86,7 +89,7 @@ private fun InputVinStep(viewModel: AddCarViewModel) {
         fontSize = 20.sp
     )
     Text(
-        text = "17 символов: латинские буквы и цифры без I, O, Q",
+        text = "17 символов, без букв I, O, Q",
         fontSize = 14.sp
     )
     OutlinedTextField(
@@ -132,7 +135,7 @@ private fun PreviewStep(
     val form by viewModel.form.collectAsState()
     val mileageError by viewModel.mileageError.collectAsState()
 
-    Text(text = "Проверьте данные", fontSize = 20.sp)
+        Text(text = "Проверьте данные", fontSize = 20.sp)
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = "${preview.brand} ${preview.model}", fontSize = 20.sp)

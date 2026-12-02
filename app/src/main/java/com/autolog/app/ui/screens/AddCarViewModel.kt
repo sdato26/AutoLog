@@ -2,7 +2,8 @@ package com.autolog.app.ui.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.autolog.app.data.FakeCarRepository
+import com.autolog.app.data.SupabaseCarRepository
+import com.autolog.app.data.VinAlreadyExistsException
 import com.autolog.app.domain.CarRepository
 import com.autolog.app.domain.VinFormatError
 import com.autolog.app.domain.VinPreview
@@ -27,7 +28,7 @@ sealed interface AddCarUiState {
 }
 
 class AddCarViewModel(
-    private val repository: CarRepository = FakeCarRepository
+    private val repository: CarRepository = SupabaseCarRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<AddCarUiState>(AddCarUiState.InputVin)
@@ -42,6 +43,12 @@ class AddCarViewModel(
     private val _mileageError = MutableStateFlow<String?>(null)
     val mileageError: StateFlow<String?> = _mileageError.asStateFlow()
 
+    private data class SaveRequest(
+        val form: AddCarForm,
+        val id: String = java.util.UUID.randomUUID().toString(),
+        val date: String = java.time.LocalDate.now().toString()
+    )
+    private var pendingSave: SaveRequest? = null
     private var decodedPreview: VinPreview? = null
 
     fun onVinChanged(value: String) {
@@ -76,11 +83,8 @@ class AddCarViewModel(
                 decodedPreview = repository.decodeVin(vin)
                 _uiState.value = AddCarUiState.Preview(decodedPreview!!)
             } catch (e: Exception) {
-                _vinError.value = if (e is NoSuchElementException) {
-                    "Для этого VIN нет учебного примера. Для LADA Vesta введите XTAGFK150T0000001."
-                } else {
-                    "Не удалось расшифровать VIN. Попробуйте ещё раз."
-                }
+                                val code = Regex("\"code\":\"([A-Z_]+)\"").find(e.message ?: "")?.groupValues?.get(1)
+_vinError.value = "Не удалось расшифровать VIN: ${code}"
                 _uiState.value = AddCarUiState.InputVin
             }
         }
@@ -92,7 +96,9 @@ class AddCarViewModel(
     }
 
     fun saveCar() {
-        val mileageText = _form.value.initialMileage
+        if (_uiState.value !is AddCarUiState.Preview) return
+        val form = _form.value
+        val mileageText = form.initialMileage
         val mileage = mileageText.toIntOrNull()
         when {
             mileageText.isEmpty() -> {
@@ -108,16 +114,23 @@ class AddCarViewModel(
             _uiState.value = AddCarUiState.InputVin
             return
         }
+        val request = pendingSave?.takeIf { it.form == form } ?: SaveRequest(form)
+        pendingSave = request
         _uiState.value = AddCarUiState.Saving
         viewModelScope.launch {
             try {
-                val plate = _form.value.licensePlate.ifBlank { null }
+                val plate = form.licensePlate.ifBlank { null }
                 repository.createCar(
                     vin = preview.vin,
                     licensePlate = plate,
-                    initialMileage = mileage
+                    initialMileage = mileage,
+                    requestId = request.id,
+                    recordedOn = request.date
                 )
                 _uiState.value = AddCarUiState.Done
+            } catch (e: VinAlreadyExistsException) {
+                _vinError.value = "Этот VIN уже зарегистрирован"
+                _uiState.value = AddCarUiState.InputVin
             } catch (e: Exception) {
                 _mileageError.value = "Не удалось сохранить автомобиль. Попробуйте ещё раз."
                 _uiState.value = AddCarUiState.Preview(preview)
