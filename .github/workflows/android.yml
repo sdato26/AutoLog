@@ -30,6 +30,7 @@ jobs:
         run: sh gradlew :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Run garage test on Android 35
         run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           sudo chmod a+rw /dev/kvm
           sdkmanager "system-images;android-35;google_apis;x86_64" >/dev/null
           echo no | avdmanager create avd --name autolog --package "system-images;android-35;google_apis;x86_64"
