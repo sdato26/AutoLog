@@ -24,14 +24,14 @@ object FakeCarRepository : CarRepository {
         return cars.toList()
     }
 
+    private val previews = listOf(
+        VinPreview(vin = "1HGCM82633A004352", brand = "HONDA", model = "Accord", year = 2003),
+        VinPreview(vin = "XTAGFK150T0000001", brand = "LADA", model = "Vesta", year = 2026)
+    ).associateBy { it.vin }
+
     override suspend fun decodeVin(vin: String): VinPreview {
         delay(500)
-        val car = cars.firstOrNull { it.vin == vin }
-        return if (car != null) {
-            VinPreview(vin = car.vin, brand = car.brand, model = car.model, year = car.year)
-        } else {
-            VinPreview(vin = vin, brand = "HONDA", model = "Accord", year = 2003)
-        }
+        return previews[vin] ?: throw NoSuchElementException("Нет учебного примера для этого VIN")
     }
 
     override suspend fun createCar(

@@ -76,7 +76,11 @@ class AddCarViewModel(
                 decodedPreview = repository.decodeVin(vin)
                 _uiState.value = AddCarUiState.Preview(decodedPreview!!)
             } catch (e: Exception) {
-                _vinError.value = "Не удалось расшифровать VIN. Попробуйте ещё раз."
+                _vinError.value = if (e is NoSuchElementException) {
+                    "Для этого VIN нет учебного примера. Для LADA Vesta введите XTAGFK150T0000001."
+                } else {
+                    "Не удалось расшифровать VIN. Попробуйте ещё раз."
+                }
                 _uiState.value = AddCarUiState.InputVin
             }
         }

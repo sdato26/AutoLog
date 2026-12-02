@@ -2,11 +2,22 @@ package com.autolog.app
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.autolog.app.data.FakeCarRepository
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 class DemoGarageTest {
     @get:Rule val app = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun onlyKnownExamplesHaveAPreview() = runBlocking {
+        assertEquals("Vesta", FakeCarRepository.decodeVin("XTAGFK150T0000001").model)
+        val missing = runCatching { FakeCarRepository.decodeVin("XTA219140T0000002") }
+        assertTrue(missing.exceptionOrNull() is NoSuchElementException)
+    }
 
     @Test
     fun opensOrderAndKeepsServiceWithSelectedCar() {
