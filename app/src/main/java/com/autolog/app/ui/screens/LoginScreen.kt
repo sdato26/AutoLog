@@ -16,6 +16,8 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,8 +33,21 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun LoginScreen(
+    onDemoClick: () -> Unit,
     onLoginSuccess: () -> Unit
 ) {
+    if (com.autolog.app.BuildConfig.SUPABASE_URL.isBlank() || com.autolog.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY.isBlank()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("AutoLog", style = MaterialTheme.typography.headlineMedium)
+            Text("Для этой сборки доступен демо-гараж.")
+            Button(onClick = onDemoClick) { Text("Посмотреть демо-гараж") }
+        }
+        return
+    }
     val viewModel: LoginViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
 
@@ -129,9 +144,10 @@ fun LoginScreen(
                 Text(if (isRegistration) "Создать аккаунт" else "Войти")
             }
         }
+        TextButton(onClick = onDemoClick) { Text("Посмотреть демо-гараж") }
     }
 
-    if (uiState == LoginUiState.Success) {
-        onLoginSuccess()
+    LaunchedEffect(uiState) {
+        if (uiState == LoginUiState.Success) onLoginSuccess()
     }
 }

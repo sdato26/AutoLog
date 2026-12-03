@@ -135,7 +135,7 @@ private fun PreviewStep(
     val form by viewModel.form.collectAsState()
     val mileageError by viewModel.mileageError.collectAsState()
 
-        Text(text = "Проверьте данные", fontSize = 20.sp)
+    Text(text = "Проверьте данные", fontSize = 20.sp)
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = "${preview.brand} ${preview.model}", fontSize = 20.sp)

@@ -15,6 +15,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.autolog.app.ui.screens.AddCarScreen
+import com.autolog.app.ui.screens.DemoGarageScreen
 import com.autolog.app.ui.screens.CarsScreen
 import com.autolog.app.ui.screens.HistoryScreen
 import com.autolog.app.ui.screens.LoginScreen
@@ -28,7 +29,7 @@ fun AutoLogNavHost() {
 
     Scaffold(
         bottomBar = {
-            if (currentRoute != "login") {
+            if (currentRoute != null && currentRoute !in listOf("login", "demo")) {
                 NavigationBar {
                     BottomNavItem.entries.forEach { item ->
                         NavigationBarItem(
@@ -57,6 +58,7 @@ fun AutoLogNavHost() {
         ) {
             composable("login") {
                 LoginScreen(
+                    onDemoClick = { navController.navigate("demo") },
                     onLoginSuccess = {
                         navController.navigate(BottomNavItem.Cars.route) {
                             popUpTo("login") { inclusive = true }
@@ -64,6 +66,7 @@ fun AutoLogNavHost() {
                     }
                 )
             }
+            composable("demo") { DemoGarageScreen(onExit = { navController.popBackStack() }) }
             composable(BottomNavItem.Cars.route) {
                 CarsScreen(onAddCarClick = { navController.navigate("add_car") })
             }
