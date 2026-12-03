@@ -3,6 +3,7 @@ package com.autolog.app.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.autolog.app.data.SupabaseCarRepository
+import com.autolog.app.data.VinLookupException
 import com.autolog.app.data.VinAlreadyExistsException
 import com.autolog.app.domain.CarRepository
 import com.autolog.app.domain.VinFormatError
@@ -80,17 +81,18 @@ class AddCarViewModel(
         _uiState.value = AddCarUiState.Decoding
         viewModelScope.launch {
             try {
-                decodedPreview = repository.decodeVin(vin)
                 val alreadyExists = repository.getCars().any { it.vin.equals(vin, ignoreCase = true) }
                 if (alreadyExists) {
                     _vinError.value = "Этот VIN уже зарегистрирован"
                     _uiState.value = AddCarUiState.InputVin
                     return@launch
                 }
-                _uiState.value = AddCarUiState.Preview(decodedPreview!!)
+                val preview = repository.decodeVin(vin)
+                decodedPreview = preview
+                _uiState.value = AddCarUiState.Preview(preview)
             } catch (e: Exception) {
-                                val code = Regex("\"code\":\"([A-Z_]+)\"").find(e.message ?: "")?.groupValues?.get(1)
-_vinError.value = "Не удалось расшифровать VIN: ${code}"
+                _vinError.value = if (e is VinLookupException) e.message
+                    else "Не удалось проверить VIN. Попробуйте ещё раз."
                 _uiState.value = AddCarUiState.InputVin
             }
         }
@@ -138,7 +140,8 @@ _vinError.value = "Не удалось расшифровать VIN: ${code}"
                 _vinError.value = "Этот VIN уже зарегистрирован"
                 _uiState.value = AddCarUiState.InputVin
             } catch (e: Exception) {
-                _mileageError.value = "Не удалось сохранить автомобиль. Попробуйте ещё раз."
+                _mileageError.value = if (e is VinLookupException) e.message
+                    else "Не удалось сохранить автомобиль. Попробуйте ещё раз."
                 _uiState.value = AddCarUiState.Preview(preview)
             }
         }

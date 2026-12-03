@@ -2,6 +2,7 @@ package com.autolog.app
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.autolog.app.data.vinFailure
 import com.autolog.app.data.CreateCarResponseDto
 import com.autolog.app.data.EdgeResponseDto
 import kotlinx.serialization.json.Json
@@ -17,6 +18,14 @@ class DemoGarageTest {
         val payload = """{"data":{"car":{"id":"test","vin":"XTAGFK150T0000001","brand":"LADA","model":"Vesta","year":2026,"current_mileage":123,"created_at":"2026-12-03","updated_at":"2026-12-03"},"initial_mileage_record":{"mileage":123}}}"""
         val response = Json { ignoreUnknownKeys = true }.decodeFromString<EdgeResponseDto<CreateCarResponseDto>>(payload)
         assertEquals("Vesta", response.data.car.model)
+    }
+
+    @Test
+    fun unavailableModelAndMonthlyQuotaHaveDifferentMessages() {
+        assertEquals("По этому VIN пока не удалось определить марку, модель и год.",
+            vinFailure("""{"error":{"code":"VIN_INCOMPLETE","retryable":false}}""").message)
+        assertEquals("Бесплатный лимит VIN-сервиса на этот месяц исчерпан.",
+            vinFailure("""{"error":{"code":"VIN_QUOTA_EXHAUSTED"}}""").message)
     }
 
     @Test

@@ -28,18 +28,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Build app and tests
         run: sh gradlew :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: Run garage test on Android 35
-        run: |
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-          sudo chmod a+rw /dev/kvm
-          sdkmanager "system-images;android-35;google_apis;x86_64" >/dev/null
-          echo no | avdmanager create avd --name autolog --package "system-images;android-35;google_apis;x86_64"
-          "$ANDROID_HOME/emulator/emulator" -avd autolog -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          trap 'adb emu kill || true' EXIT
-          timeout 300 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | tr -d "\r" | grep -qx 1; do sleep 2; done'
-          adb shell input keyevent KEYCODE_WAKEUP
-          adb shell wm dismiss-keyguard
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-          sh gradlew :app:connectedDebugAndroidTest
+      - name: Give the runner access to KVM
+        run: sudo chmod a+rw /dev/kvm
+      - name: Run garage tests on an Android test device
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 30
+          target: aosp_atd
+          arch: x86_64
+          disk-size: 2048M
+          disable-animations: true
+          script: sh gradlew :app:connectedDebugAndroidTest
