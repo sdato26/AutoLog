@@ -55,6 +55,8 @@ jobs:
           npm run test:delete-car
       - name: Verify private PDF upload, download and cancellation
         run: npm run test:documents
+      - name: Verify the personal journal through the app API
+        run: npm run test:journal
       - name: Stop local Supabase
         if: always()
         run: npm run db:stop
