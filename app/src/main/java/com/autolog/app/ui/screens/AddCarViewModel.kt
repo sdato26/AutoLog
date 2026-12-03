@@ -81,6 +81,12 @@ class AddCarViewModel(
         viewModelScope.launch {
             try {
                 decodedPreview = repository.decodeVin(vin)
+                val alreadyExists = repository.getCars().any { it.vin.equals(vin, ignoreCase = true) }
+                if (alreadyExists) {
+                    _vinError.value = "Этот VIN уже зарегистрирован"
+                    _uiState.value = AddCarUiState.InputVin
+                    return@launch
+                }
                 _uiState.value = AddCarUiState.Preview(decodedPreview!!)
             } catch (e: Exception) {
                                 val code = Regex("\"code\":\"([A-Z_]+)\"").find(e.message ?: "")?.groupValues?.get(1)
