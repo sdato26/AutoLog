@@ -90,3 +90,6 @@ verify_jwt = false
 
 [functions.download-document]
 verify_jwt = false
+
+[functions.export-car-history]
+verify_jwt = false

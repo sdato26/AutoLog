@@ -57,6 +57,8 @@ jobs:
         run: npm run test:documents
       - name: Verify the personal journal through the app API
         run: npm run test:journal
+      - name: Verify the CSV history export
+        run: npm run test:history-export
       - name: Stop local Supabase
         if: always()
         run: npm run db:stop
