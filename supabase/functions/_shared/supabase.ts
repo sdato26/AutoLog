@@ -77,6 +77,16 @@ export async function authenticate(request: Request): Promise<string> {
     return user.id;
 }
 
+export function userHeaders(request: Request): Headers {
+    const authorization = request.headers.get("Authorization");
+    if (!authorization) throw new ApiError(401, "UNAUTHORIZED", "Войдите в аккаунт.");
+    return new Headers({
+        apikey: apiKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY"),
+        Authorization: authorization,
+        "Content-Type": "application/json",
+    });
+}
+
 export function serverHeaders(): Headers {
     const key = apiKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
     const headers = new Headers({
