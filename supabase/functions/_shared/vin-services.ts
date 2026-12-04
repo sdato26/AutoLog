@@ -22,19 +22,23 @@ async function decodeProfile(
     vin: string,
     provider: "nhtsa_vpic" | "cardog",
     fetcher: typeof fetch,
-    headers?: HeadersInit,
+    request?: RequestInit,
 ): Promise<DecodedVin> {
-    const encoded = encodeURIComponent(vin);
     const url = provider === "nhtsa_vpic"
-        ? "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/" + encoded +
+        ? "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/" +
+            encodeURIComponent(vin) +
             "?format=json"
-        : "https://api.cardog.app/v2/vin/" + encoded + "?profile=vpic";
+        : "https://api.cardog.app/v2/vin/batch?profile=vpic";
     const signal = AbortSignal.timeout(5000);
     const providerError = () =>
         new ApiError(502, "VIN_PROVIDER_ERROR", "VIN-сервис недоступен.", true);
     let response: Response;
     try {
-        response = await fetcher(url, { signal, redirect: "error", headers });
+        response = await fetcher(url, {
+            ...request,
+            signal,
+            redirect: "error",
+        });
     } catch {
         if (signal.aborted) {
             throw new ApiError(
@@ -187,10 +191,32 @@ async function save(
     throw unavailable;
 }
 
+const cardogWindowMs = 15 * 60 * 1000;
+
+async function cardogRequestKey(
+    userId: string,
+    vin: string,
+    timestamp: number,
+): Promise<string> {
+    const window = Math.floor(timestamp / cardogWindowMs);
+    const input =
+        `autolog:cardog:vin-batch:vpic:v1:${userId.toLowerCase()}:${vin}:${window}`;
+    const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(input),
+    );
+    return Array.from(
+        new Uint8Array(digest),
+        (byte) => byte.toString(16).padStart(2, "0"),
+    ).join("");
+}
+
 export async function decodeVehicle(
+    userId: string,
     vin: string,
     cardogKey?: string,
     fetcher: typeof fetch = fetch,
+    now: () => number = Date.now,
 ): Promise<DecodedVin> {
     const lada = decodeLada(vin);
     if (lada) return lada;
@@ -204,16 +230,22 @@ export async function decodeVehicle(
         ) throw error;
     }
     return await decodeProfile(vin, "cardog", fetcher, {
-        "x-api-key": cardogKey,
-        "Cardog-Version": "2026-10-26",
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "x-api-key": cardogKey,
+            "Cardog-Version": "2026-10-26",
+            "Idempotency-Key": await cardogRequestKey(userId, vin, now()),
+        },
+        body: JSON.stringify({ vins: [vin] }),
     });
 }
 
 export function vinServices(): VinServices {
     return {
         authenticate,
-        decode: (vin) =>
-            decodeVehicle(vin, Deno.env.get("CARDOG_FREE_API_KEY")),
+        decode: (userId, vin) =>
+            decodeVehicle(userId, vin, Deno.env.get("CARDOG_FREE_API_KEY")),
         save,
     };
 }

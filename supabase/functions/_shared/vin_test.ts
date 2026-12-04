@@ -1,5 +1,5 @@
 import { decodeLada } from "./lada.ts";
-import { deepEqual, equal, rejects } from "node:assert/strict";
+import { deepEqual, equal, match, rejects } from "node:assert/strict";
 import { ApiError } from "./http.ts";
 import { vinHandler } from "./vin-handler.ts";
 import type { CarInput, VinServices } from "./vin-handler.ts";
@@ -123,7 +123,8 @@ Deno.test("create takes the owner from Auth and the vehicle facts from the provi
     const decoded = await decodeVpic(vin, provider());
     const handler = vinHandler("create", {
         ...base,
-        decode: (value) => {
+        decode: (userId, value) => {
+            equal(userId, owner);
             equal(value, vin);
             calls.push("decode");
             return Promise.resolve(decoded);
@@ -224,13 +225,22 @@ Deno.test("Cardog receives the key only on its own request and only after an inc
         const headers = new Headers(init?.headers);
         equal(init?.redirect, "error");
         if (url.host === "vpic.nhtsa.dot.gov") {
+            equal(url.pathname, "/api/vehicles/DecodeVinValues/" + chineseVin);
+            equal(url.search, "?format=json");
+            equal(init?.method ?? "GET", "GET");
             equal(headers.has("x-api-key"), false);
+            equal(headers.has("Idempotency-Key"), false);
             return unavailableModel(chineseVin);
         }
         equal(url.host, "api.cardog.app");
-        equal(url.pathname, "/v2/vin/" + chineseVin);
+        equal(url.pathname, "/v2/vin/batch");
         equal(url.search, "?profile=vpic");
+        equal(init?.method, "POST");
+        equal(headers.get("content-type"), "application/json");
         equal(headers.get("x-api-key"), "test-only");
+        equal(headers.get("Cardog-Version"), "2026-10-26");
+        match(headers.get("Idempotency-Key") ?? "", /^[0-9a-f]{64}$/);
+        deepEqual(JSON.parse(String(init?.body)), { vins: [chineseVin] });
         return Response.json({
             Results: [{
                 VIN: chineseVin,
@@ -241,7 +251,7 @@ Deno.test("Cardog receives the key only on its own request and only after an inc
             }],
         });
     };
-    const car = await decodeVehicle(chineseVin, "test-only", fetcher);
+    const car = await decodeVehicle(owner, chineseVin, "test-only", fetcher);
     deepEqual([car.provider, car.brand, car.model, car.year], [
         "cardog",
         "Chery",
@@ -256,7 +266,8 @@ Deno.test("LADA, successful primary decodes, missing keys and unrelated VINs use
         throw new Error("unexpected network call");
     };
     equal(
-        (await decodeVehicle("XTA219040N0000001", "test", noNetwork)).model,
+        (await decodeVehicle(owner, "XTA219040N0000001", "test", noNetwork))
+            .model,
         "Granta",
     );
     let requests = 0;
@@ -265,15 +276,16 @@ Deno.test("LADA, successful primary decodes, missing keys and unrelated VINs use
         requests++;
         return unavailableModel(chineseVin);
     };
-    await rejects(decodeVehicle(chineseVin, undefined, fetcher), {
+    await rejects(decodeVehicle(owner, chineseVin, undefined, fetcher), {
         code: "VIN_INCOMPLETE",
     });
-    await rejects(decodeVehicle(vin, "test", fetcher), {
+    await rejects(decodeVehicle(owner, vin, "test", fetcher), {
         code: "VIN_INCOMPLETE",
     });
     equal(requests, 2);
     equal(
         (await decodeVehicle(
+            owner,
             chineseVin,
             "test",
             provider({ ...record, VIN: chineseVin }),
@@ -298,6 +310,106 @@ Deno.test("Cardog distinguishes missing data, quota, throttling and upstream fai
                 : status === 200
                 ? unavailableModel(chineseVin)
                 : new Response(null, { status });
-        await rejects(decodeVehicle(chineseVin, "test", fetcher), { code });
+        await rejects(decodeVehicle(owner, chineseVin, "test", fetcher), {
+            code,
+        });
     }
+});
+
+function cardogMock() {
+    const keys: string[] = [];
+    const billed = new Set<string>();
+    const fetcher: typeof fetch = (input, init) => {
+        const url = new URL(String(input));
+        if (url.hostname === "vpic.nhtsa.dot.gov") {
+            return Promise.resolve(
+                unavailableModel(url.pathname.split("/").at(-1)!),
+            );
+        }
+        equal(url.href, "https://api.cardog.app/v2/vin/batch?profile=vpic");
+        const key = new Headers(init?.headers).get("Idempotency-Key")!;
+        match(key, /^[0-9a-f]{64}$/);
+        keys.push(key);
+        const body = String(init?.body);
+        billed.add(key + "/" + body);
+        const { vins } = JSON.parse(body);
+        return provider({ ...record, VIN: vins[0] })();
+    };
+    return { keys, billed, fetcher };
+}
+
+Deno.test("Cardog preview and create for the same owner and normalized VIN reuse the billing key", async () => {
+    const { keys, billed, fetcher } = cardogMock();
+    let now = Date.parse("2026-12-05T12:00:00Z");
+    const car = { ...input, vin: chineseVin };
+    const services: VinServices = {
+        ...base,
+        decode: (userId, vin) =>
+            decodeVehicle(userId, vin, "mock-key", fetcher, () => now),
+        save: (userId, payload, decoded) => {
+            equal(userId, owner);
+            deepEqual(payload, car);
+            if (!decoded) return Promise.resolve(null);
+            equal(decoded.vin, car.vin);
+            equal(decoded.provider, "cardog");
+            return Promise.resolve({
+                car: { id: car.id },
+                initial_mileage_record: {},
+            });
+        },
+    };
+
+    const preview = await vinHandler("decode", services)(request({
+        vin: " " + chineseVin.toLowerCase() + " ",
+    }));
+    equal(preview.status, 200);
+    equal((await preview.json()).data.provider, "cardog");
+    now = Date.parse("2026-12-05T12:14:59.999Z");
+    equal((await vinHandler("create", services)(request(car))).status, 200);
+    equal(keys.length, 2);
+    equal(keys[0], keys[1]);
+    equal(billed.size, 1);
+});
+
+Deno.test("Cardog keys separate owners, VINs and adjacent UTC windows", async () => {
+    const { keys, fetcher } = cardogMock();
+    const before = Date.parse("2026-12-05T12:14:59.999Z");
+    const otherOwner = "00000000-0000-0000-0000-000000000002";
+    const otherVin = "LNNBBDAT3SD000002";
+    for (
+        const [userId, vin, time] of [
+            [owner, chineseVin, before],
+            [otherOwner, chineseVin, before],
+            [owner, otherVin, before],
+            [owner, chineseVin, before + 1],
+        ] as const
+    ) {
+        await decodeVehicle(userId, vin, "mock-key", fetcher, () => time);
+    }
+    equal(keys.length, 4);
+    equal(new Set(keys).size, 4);
+});
+
+Deno.test("Cardog supports create without preview and skips the provider on a saved UUID replay across windows", async () => {
+    const { keys, fetcher } = cardogMock();
+    const expected = {
+        car: { id: input.id },
+        initial_mileage_record: { mileage: 12000 },
+    };
+    let saved: typeof expected | null = null;
+    let now = Date.parse("2026-12-05T12:00:00Z");
+    const handler = vinHandler("create", {
+        ...base,
+        decode: (userId, vin) =>
+            decodeVehicle(userId, vin, "mock-key", fetcher, () => now),
+        save: (_userId, _car, decoded) => {
+            if (decoded) saved = expected;
+            return Promise.resolve(saved);
+        },
+    });
+    const create = () => handler(request({ ...input, vin: chineseVin }));
+    deepEqual(await (await create()).json(), { data: expected });
+    now += 15 * 60 * 1000;
+    deepEqual(await (await create()).json(), { data: expected });
+    equal(keys.length, 1);
 });
