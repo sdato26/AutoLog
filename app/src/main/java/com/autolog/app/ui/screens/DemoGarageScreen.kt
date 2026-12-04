@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 import java.io.Serializable
 import java.io.IOException
-import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.YearMonth
@@ -36,9 +35,6 @@ private val dateFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", russian)
 private val demoMonth = YearMonth.of(2026, 11)
 private val demoCars = listOf("Honda Accord", "LADA Vesta")
-
-private fun rubles(kopecks: Long): String =
-    NumberFormat.getCurrencyInstance(russian).format(BigDecimal.valueOf(kopecks, 2))
 
 private data class DemoServiceEntry(
     val title: String,
