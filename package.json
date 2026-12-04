@@ -14,6 +14,7 @@
     "db:test": "supabase test db --network-id autolog-local",
     "edge:check": "deno check supabase/functions/decode-vin/index.ts supabase/functions/create-car/index.ts supabase/functions/delete-car/index.ts supabase/functions/complete-document-upload/index.ts supabase/functions/delete-document/index.ts supabase/functions/download-document/index.ts",
     "edge:test": "deno test supabase/functions/_shared/vin_test.ts supabase/functions/_shared/delete-car_test.ts supabase/functions/_shared/documents_test.ts",
+    "test:acceptance": "npm run test:journal && node supabase/tests/http/garage.mjs --local",
     "demo:garage": "node --env-file-if-exists=.env.demo supabase/tests/http/garage.mjs"
   },
   "devDependencies": {

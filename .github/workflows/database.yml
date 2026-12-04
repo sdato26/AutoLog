@@ -53,6 +53,8 @@ jobs:
         run: |
           npx supabase seed buckets --network-id autolog-local
           npm run test:delete-car
+      - name: Run the garage scenario with two local accounts
+        run: npm run demo:garage -- --local
       - name: Verify private PDF upload, download and cancellation
         run: npm run test:documents
       - name: Verify the personal journal through the app API
