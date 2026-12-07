@@ -90,7 +90,7 @@ select throws_ok(format('insert into public.%I default values', name), '42501', 
 from unnest(array['cars', 'mileage_records', 'documents']) as name;
 select throws_ok(format('delete from public.%I', name), '42501', null,
     'A cannot directly delete ' || name)
-from unnest(array['cars', 'mileage_records', 'documents']) as name;
+from unnest(array['cars', 'documents']) as name;
 select throws_ok(format('update public.%I set id = id', name), '42501', null,
     'A cannot directly update protected fields in ' || name)
 from unnest(array['mileage_records', 'documents']) as name;

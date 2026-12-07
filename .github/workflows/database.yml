@@ -49,6 +49,8 @@ jobs:
         run: npm run db:lint
       - name: Check constraints and access for two users and a guest
         run: npm run db:test
+      - name: Verify mileage edits through the app API
+        run: npm run test:mileage-edits
       - name: Verify car deletion through Auth, Storage and Edge Functions
         run: |
           npx supabase seed buckets --network-id autolog-local
