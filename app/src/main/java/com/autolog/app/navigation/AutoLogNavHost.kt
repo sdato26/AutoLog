@@ -28,22 +28,24 @@ fun AutoLogNavHost() {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                BottomNavItem.entries.forEach { item ->
-                    NavigationBarItem(
-                        selected = currentRoute == item.route,
-                        onClick = {
-                            navController.navigate(item.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+            if (currentRoute != "login") {
+                NavigationBar {
+                    BottomNavItem.entries.forEach { item ->
+                        NavigationBarItem(
+                            selected = currentRoute == item.route,
+                            onClick = {
+                                navController.navigate(item.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label) }
-                    )
+                            },
+                            icon = { Icon(item.icon, contentDescription = item.label) },
+                            label = { Text(item.label) }
+                        )
+                    }
                 }
             }
         }
@@ -75,8 +77,20 @@ fun AutoLogNavHost() {
                     }
                 )
             }
-            composable(BottomNavItem.History.route) { HistoryScreen() }
-            composable(BottomNavItem.Settings.route) { SettingsScreen() }
+            composable(BottomNavItem.History.route) {
+                HistoryScreen(
+                    carId = navController.previousBackStackEntry?.arguments?.getString("carId")
+                )
+            }
+            composable(BottomNavItem.Settings.route) {
+                SettingsScreen(
+                    onSignOut = {
+                        navController.navigate("login") {
+                            popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                        }
+                    }
+                )
+            }
         }
     }
 }

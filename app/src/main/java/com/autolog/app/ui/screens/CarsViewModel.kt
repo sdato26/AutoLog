@@ -2,12 +2,13 @@ package com.autolog.app.ui.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.autolog.app.data.FakeCarRepository
+import com.autolog.app.data.SupabaseCarRepository
 import com.autolog.app.domain.Car
 import com.autolog.app.domain.CarRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
 import kotlinx.coroutines.launch
 
 sealed interface CarsUiState {
@@ -18,7 +19,7 @@ sealed interface CarsUiState {
 }
 
 class CarsViewModel(
-    private val repository: CarRepository = FakeCarRepository
+    private val repository: CarRepository = SupabaseCarRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<CarsUiState>(CarsUiState.Loading)
@@ -26,6 +27,21 @@ class CarsViewModel(
 
     init {
         refresh()
+    }
+
+    private val _deleteError = MutableStateFlow<String?>(null)
+    val deleteError: StateFlow<String?> = _deleteError.asStateFlow()
+
+    fun deleteCar(carId: String) {
+        _deleteError.value = null
+        viewModelScope.launch {
+            try {
+                repository.deleteCar(carId)
+                refresh()
+            } catch (e: Exception) {
+                _deleteError.value = "Не удалось удалить автомобиль: ${e.message}"
+            }
+        }
     }
 
     fun refresh() {

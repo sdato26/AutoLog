@@ -2,7 +2,8 @@ package com.autolog.app.ui.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.autolog.app.data.FakeCarRepository
+import com.autolog.app.data.SupabaseCarRepository
+import com.autolog.app.data.VinAlreadyExistsException
 import com.autolog.app.domain.CarRepository
 import com.autolog.app.domain.VinFormatError
 import com.autolog.app.domain.VinPreview
@@ -27,7 +28,7 @@ sealed interface AddCarUiState {
 }
 
 class AddCarViewModel(
-    private val repository: CarRepository = FakeCarRepository
+    private val repository: CarRepository = SupabaseCarRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<AddCarUiState>(AddCarUiState.InputVin)
@@ -74,9 +75,16 @@ class AddCarViewModel(
         viewModelScope.launch {
             try {
                 decodedPreview = repository.decodeVin(vin)
+                val alreadyExists = repository.getCars().any { it.vin.equals(vin, ignoreCase = true) }
+                if (alreadyExists) {
+                    _vinError.value = "Этот VIN уже зарегистрирован"
+                    _uiState.value = AddCarUiState.InputVin
+                    return@launch
+                }
                 _uiState.value = AddCarUiState.Preview(decodedPreview!!)
             } catch (e: Exception) {
-                _vinError.value = "Не удалось расшифровать VIN. Попробуйте ещё раз."
+                                val code = Regex("\"code\":\"([A-Z_]+)\"").find(e.message ?: "")?.groupValues?.get(1)
+_vinError.value = "Не удалось расшифровать VIN: ${code}"
                 _uiState.value = AddCarUiState.InputVin
             }
         }
@@ -114,9 +122,18 @@ class AddCarViewModel(
                     initialMileage = mileage
                 )
                 _uiState.value = AddCarUiState.Done
+            } catch (e: VinAlreadyExistsException) {
+                _vinError.value = "Этот VIN уже зарегистрирован"
+                _uiState.value = AddCarUiState.InputVin
             } catch (e: Exception) {
-                _mileageError.value = "Не удалось сохранить автомобиль. Попробуйте ещё раз."
+                val saved = runCatching { repository.getCars().any { it.vin == preview.vin } }
+                    .getOrDefault(false)
+                if (saved) {
+                    _uiState.value = AddCarUiState.Done
+                } else {
+_mileageError.value = "Не удалось сохранить автомобиль: ${e.message}"
                 _uiState.value = AddCarUiState.Preview(preview)
+                }
             }
         }
     }

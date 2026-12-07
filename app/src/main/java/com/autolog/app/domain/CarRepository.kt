@@ -8,4 +8,6 @@ interface CarRepository {
         licensePlate: String?,
         initialMileage: Int
     ): Car
+
+    suspend fun deleteCar(carId: String)
 }
