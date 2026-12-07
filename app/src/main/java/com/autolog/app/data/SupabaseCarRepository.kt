@@ -2,6 +2,9 @@ package com.autolog.app.data
 
 import com.autolog.app.domain.Car
 import com.autolog.app.domain.CarRepository
+import com.autolog.app.domain.Expense
+import com.autolog.app.domain.MileageRecord
+import com.autolog.app.domain.ServiceRecord
 import com.autolog.app.domain.VinPreview
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.functions.functions
@@ -33,6 +36,38 @@ data class CarDto(
 )
 
 @Serializable
+data class MileageRecordDto(
+    val id: String,
+    val car_id: String,
+    val mileage: Int,
+    val recorded_on: String
+)
+
+@Serializable
+data class ServiceRecordDto(
+    val id: String,
+    val car_id: String,
+    val title: String,
+    val description: String? = null,
+    val performed_on: String,
+    val mileage: Int,
+    val cost_minor: Long? = null,
+    val currency: String = "RUB"
+)
+
+@Serializable
+data class ExpenseDto(
+    val id: String,
+    val car_id: String,
+    val category: String,
+    val description: String? = null,
+    val amount_minor: Long,
+    val currency: String = "RUB",
+    val spent_on: String,
+    val mileage: Int? = null
+)
+
+@Serializable
 data class VinDecodedDto(
     val vin: String,
     val brand: String,
@@ -49,6 +84,12 @@ data class CreateCarResponseDto(
 @Serializable
 data class EdgeResponseDto<T>(
     val data: T
+)
+
+@Serializable
+data class MileageAddResponseDto(
+    val record: MileageRecordDto,
+    val current_mileage: Long
 )
 
 class VinAlreadyExistsException : Exception()
@@ -108,6 +149,134 @@ class SupabaseCarRepository : CarRepository {
         parsed.car.toDomain()
     }
 
+    override suspend fun getServiceRecords(carId: String): List<ServiceRecord> = withContext(Dispatchers.IO) {
+        val rows = SupabaseProvider.client.postgrest["service_records"]
+            .select {
+                filter { eq("car_id", carId) }
+                order("performed_on", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            }
+            .decodeList<ServiceRecordDto>()
+        rows.map { it.toDomain() }
+    }
+
+    override suspend fun addServiceRecord(carId: String, title: String, performedOn: String, mileage: Int, costMinor: Long?): ServiceRecord = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("id", UUID.randomUUID().toString())
+            put("car_id", carId)
+            put("title", title)
+            put("performed_on", performedOn)
+            put("mileage", mileage)
+            costMinor?.let { put("cost_minor", it) }
+            put("currency", "RUB")
+        }
+        SupabaseProvider.client.postgrest["service_records"].insert(body)
+        val rows = SupabaseProvider.client.postgrest["service_records"]
+            .select { filter { eq("car_id", carId); eq("performed_on", performedOn) } }
+            .decodeList<ServiceRecordDto>()
+        rows.first { it.title == title && it.mileage == mileage }.toDomain()
+    }
+
+    override suspend fun updateServiceRecord(recordId: String, title: String, performedOn: String, mileage: Int, costMinor: Long?): Unit = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest["service_records"]
+            .update({
+                set("title", title)
+                set("performed_on", performedOn)
+                set("mileage", mileage)
+                costMinor?.let { set("cost_minor", it) }
+            }) {
+                filter { eq("id", recordId) }
+            }
+    }
+
+    override suspend fun deleteServiceRecord(recordId: String): Unit = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest["service_records"]
+            .delete { filter { eq("id", recordId) } }
+    }
+
+    override suspend fun getExpenses(carId: String): List<Expense> = withContext(Dispatchers.IO) {
+        val rows = SupabaseProvider.client.postgrest["expenses"]
+            .select {
+                filter { eq("car_id", carId) }
+                order("spent_on", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            }
+            .decodeList<ExpenseDto>()
+        rows.map { it.toExpenseDomain() }
+    }
+
+    override suspend fun deleteExpense(expenseId: String): Unit = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest["expenses"]
+            .delete { filter { eq("id", expenseId) } }
+    }
+
+    override suspend fun addExpenseFromService(carId: String, title: String, amountMinor: Long, spentOn: String, mileage: Int): Expense = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("id", UUID.randomUUID().toString())
+            put("car_id", carId)
+            put("category", "other")
+            put("description", title)
+            put("amount_minor", amountMinor)
+            put("currency", "RUB")
+            put("spent_on", spentOn)
+            put("mileage", mileage)
+        }
+        SupabaseProvider.client.postgrest["expenses"].insert(body)
+        val rows = SupabaseProvider.client.postgrest["expenses"]
+            .select {
+                filter { eq("car_id", carId); eq("spent_on", spentOn); eq("amount_minor", amountMinor) }
+            }
+            .decodeList<ExpenseDto>()
+        rows.first { it.description == title }.toExpenseDomain()
+    }
+
+    override suspend fun getCar(carId: String): Car = withContext(Dispatchers.IO) {
+        val rows = SupabaseProvider.client.postgrest["cars"]
+            .select {
+                filter { eq("id", carId) }
+            }
+            .decodeList<CarDto>()
+        rows.firstOrNull()?.toDomain()
+            ?: throw RuntimeException("NOT_FOUND")
+    }
+
+    override suspend fun getMileageRecords(carId: String): List<MileageRecord> = withContext(Dispatchers.IO) {
+        val rows = SupabaseProvider.client.postgrest["mileage_records"]
+            .select {
+                filter { eq("car_id", carId) }
+                order("recorded_on", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            }
+            .decodeList<MileageRecordDto>()
+        rows.map { it.toDomain() }
+    }
+
+    override suspend fun deleteMileageRecord(recordId: String): Unit = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest["mileage_records"]
+            .delete {
+                filter { eq("id", recordId) }
+            }
+    }
+
+    override suspend fun updateMileageRecord(recordId: String, mileage: Int, recordedOn: String): Unit = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest["mileage_records"]
+            .update({
+                set("mileage", mileage)
+                set("recorded_on", recordedOn)
+            }) {
+                filter { eq("id", recordId) }
+            }
+    }
+
+    override suspend fun addMileageRecord(carId: String, mileage: Int, recordedOn: String): MileageRecord = withContext(Dispatchers.IO) {
+        val params = buildJsonObject {
+            put("id", UUID.randomUUID().toString())
+            put("car_id", carId)
+            put("mileage", mileage)
+            put("recorded_on", recordedOn)
+        }
+        val result = SupabaseProvider.client.postgrest.rpc("add_mileage_record", params)
+            .decodeSingle<MileageAddResponseDto>()
+        result.record.toDomain()
+    }
+
     override suspend fun deleteCar(carId: String): Unit = withContext(Dispatchers.IO) {
         SupabaseProvider.client.functions.invoke(
             function = "delete-car",
@@ -131,6 +300,32 @@ class SupabaseCarRepository : CarRepository {
         year = year
     )
 
+    private fun ServiceRecordDto.toDomain() = ServiceRecord(
+        id = id,
+        carId = car_id,
+        title = title,
+        description = description,
+        performedOn = performed_on,
+        mileage = mileage,
+        costMinor = cost_minor
+    )
+
+    private fun ExpenseDto.toExpenseDomain() = Expense(
+        id = id,
+        carId = car_id,
+        category = category,
+        description = description,
+        amountMinor = amount_minor,
+        spentOn = spent_on,
+        mileage = mileage
+    )
+
+    private fun MileageRecordDto.toDomain() = MileageRecord(
+        id = id,
+        carId = car_id,
+        mileage = mileage,
+        recordedOn = recorded_on
+    )
     private fun CarDto.toDomain() = Car(
         id = id,
         vin = vin,

@@ -17,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import com.autolog.app.ui.screens.AddCarScreen
 import com.autolog.app.ui.screens.CarsScreen
 import com.autolog.app.ui.screens.HistoryScreen
+import com.autolog.app.navigation.SelectedCar
 import com.autolog.app.ui.screens.LoginScreen
 import com.autolog.app.ui.screens.SettingsScreen
 
@@ -65,7 +66,13 @@ fun AutoLogNavHost() {
                 )
             }
             composable(BottomNavItem.Cars.route) {
-                CarsScreen(onAddCarClick = { navController.navigate("add_car") })
+                CarsScreen(
+                    onAddCarClick = { navController.navigate("add_car") },
+                    onCarClick = { carId ->
+                        SelectedCar.carId = carId
+                        navController.navigate(BottomNavItem.History.route)
+                    }
+                )
             }
             composable("add_car") {
                 AddCarScreen(
@@ -78,9 +85,7 @@ fun AutoLogNavHost() {
                 )
             }
             composable(BottomNavItem.History.route) {
-                HistoryScreen(
-                    carId = navController.previousBackStackEntry?.arguments?.getString("carId")
-                )
+                HistoryScreen(carId = SelectedCar.carId)
             }
             composable(BottomNavItem.Settings.route) {
                 SettingsScreen(

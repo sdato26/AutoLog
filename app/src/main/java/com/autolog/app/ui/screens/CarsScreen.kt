@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 @Composable
 fun CarsScreen(
     onAddCarClick: () -> Unit,
+    onCarClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val viewModel: CarsViewModel = viewModel()
@@ -78,7 +80,9 @@ fun CarsScreen(
     }
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(text = "Мои авто") })
+            TopAppBar(
+                title = { Text(text = "Мои авто") },
+                windowInsets = WindowInsets(0))
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onAddCarClick) {
@@ -156,6 +160,7 @@ fun CarsScreen(
                     items(state.cars) { car ->
                         CarCard(
                             car = car,
+                            onClick = { onCarClick(car.id) },
                             onDeleteClick = { carToDelete.value = car }
                         )
                     }
@@ -169,9 +174,13 @@ fun CarsScreen(
 @Composable
 private fun CarCard(
     car: Car,
+    onClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
