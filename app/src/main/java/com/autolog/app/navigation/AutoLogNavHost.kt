@@ -77,7 +77,11 @@ fun AutoLogNavHost() {
                     }
                 )
             }
-            composable(BottomNavItem.History.route) { HistoryScreen() }
+            composable(BottomNavItem.History.route) {
+                HistoryScreen(
+                    carId = navController.previousBackStackEntry?.arguments?.getString("carId")
+                )
+            }
             composable(BottomNavItem.Settings.route) {
                 SettingsScreen(
                     onSignOut = {
