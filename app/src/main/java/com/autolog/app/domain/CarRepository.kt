@@ -36,4 +36,18 @@ interface CarRepository {
     suspend fun addExpenseFromService(carId: String, title: String, amountMinor: Long, spentOn: String, mileage: Int): Expense
 
     suspend fun deleteExpense(expenseId: String)
+
+    suspend fun updateLicensePlate(carId: String, licensePlate: String?): Car
+
+    suspend fun getDocuments(carId: String): List<Document>
+
+    suspend fun beginDocumentUpload(carId: String, documentId: String, name: String, originalFilename: String, sizeBytes: Long): Pair<String, String>
+
+    suspend fun uploadDocument(storagePath: String, bytes: ByteArray)
+
+    suspend fun completeDocumentUpload(documentId: String)
+
+    suspend fun deleteDocument(documentId: String)
+
+    suspend fun downloadDocument(documentId: String): ByteArray
 }
