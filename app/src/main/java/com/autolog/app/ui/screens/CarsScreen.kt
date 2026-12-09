@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -47,6 +50,8 @@ import androidx.compose.runtime.LaunchedEffect
 fun CarsScreen(
     onAddCarClick: () -> Unit,
     onCarClick: (String) -> Unit,
+    onEditCarClick: (String) -> Unit,
+    onOsagoClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val viewModel: CarsViewModel = viewModel()
@@ -161,6 +166,8 @@ fun CarsScreen(
                         CarCard(
                             car = car,
                             onClick = { onCarClick(car.id) },
+                            onEditClick = { onEditCarClick(car.id) },
+                            onOsagoClick = { onOsagoClick(car.id) },
                             onDeleteClick = { carToDelete.value = car }
                         )
                     }
@@ -175,37 +182,57 @@ fun CarsScreen(
 private fun CarCard(
     car: Car,
     onClick: () -> Unit,
+    onEditClick: () -> Unit,
+    onOsagoClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "${car.brand} ${car.model}",
-                    fontSize = 20.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = onDeleteClick) {
-                    Icon(imageVector = Icons.Filled.Delete, contentDescription = "Удалить")
+        Box(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${car.brand} ${car.model}",
+                        fontSize = 20.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${car.year} год",
+                        fontSize = 14.sp
+                    )
+                    car.licensePlate?.let { plate ->
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(text = plate, fontSize = 14.sp)
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = String.format(Locale.US, "Пробег: %,d км", car.currentMileage),
+                        fontSize = 14.sp
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Card(
+                    onClick = onOsagoClick,
+                    modifier = Modifier.size(80.dp),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer
+                    )
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Text(text = "ОСАГО", fontSize = 14.sp)
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "${car.year} год",
-                fontSize = 14.sp
-            )
-            car.licensePlate?.let { plate ->
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(text = plate, fontSize = 14.sp)
+            IconButton(
+                onClick = onEditClick,
+                modifier = Modifier.align(Alignment.TopEnd)
+            ) {
+                Icon(imageVector = Icons.Filled.Edit, contentDescription = "Редактировать")
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = String.format(Locale.US, "Пробег: %,d км", car.currentMileage),
-                fontSize = 14.sp
-            )
         }
     }
 }
+

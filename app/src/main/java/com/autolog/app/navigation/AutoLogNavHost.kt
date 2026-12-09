@@ -15,6 +15,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.autolog.app.ui.screens.AddCarScreen
+import com.autolog.app.ui.screens.CarDetailScreen
 import com.autolog.app.ui.screens.CarsScreen
 import com.autolog.app.ui.screens.HistoryScreen
 import com.autolog.app.navigation.SelectedCar
@@ -71,8 +72,19 @@ fun AutoLogNavHost() {
                     onCarClick = { carId ->
                         SelectedCar.carId = carId
                         navController.navigate(BottomNavItem.History.route)
+                    },
+                    onEditCarClick = { carId ->
+                        SelectedCar.carId = carId
+                        navController.navigate("car_detail/$carId")
+                    },
+                    onOsagoClick = { carId ->
+                        SelectedCar.carId = carId
+                        navController.navigate("car_detail/$carId")
                     }
                 )
+            }
+            composable("car_detail/{carId}") { backStackEntry ->
+                CarDetailScreen(carId = backStackEntry.arguments?.getString("carId"))
             }
             composable("add_car") {
                 AddCarScreen(

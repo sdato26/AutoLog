@@ -2,6 +2,7 @@ package com.autolog.app.data
 
 import com.autolog.app.domain.Car
 import com.autolog.app.domain.CarRepository
+import com.autolog.app.domain.Document
 import com.autolog.app.domain.Expense
 import com.autolog.app.domain.MileageRecord
 import com.autolog.app.domain.ServiceRecord
@@ -9,8 +10,10 @@ import com.autolog.app.domain.VinPreview
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.exceptions.RestException
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
@@ -68,6 +71,18 @@ data class ExpenseDto(
 )
 
 @Serializable
+data class DocumentDto(
+    val id: String,
+    val car_id: String,
+    val name: String,
+    val original_filename: String,
+    val storage_path: String,
+    val mime_type: String = "application/pdf",
+    val size_bytes: Long,
+    val status: String
+)
+
+@Serializable
 data class VinDecodedDto(
     val vin: String,
     val brand: String,
@@ -90,6 +105,12 @@ data class EdgeResponseDto<T>(
 data class MileageAddResponseDto(
     val record: MileageRecordDto,
     val current_mileage: Long
+)
+
+@Serializable
+data class BeginUploadDto(
+    val bucket_name: String,
+    val storage_path: String
 )
 
 class VinAlreadyExistsException : Exception()
@@ -147,6 +168,78 @@ class SupabaseCarRepository : CarRepository {
         }
         val parsed = parseEdgeResponse<CreateCarResponseDto>(response)
         parsed.car.toDomain()
+    }
+
+    override suspend fun updateLicensePlate(carId: String, licensePlate: String?): Car = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            if (licensePlate == null) put("license_plate", kotlinx.serialization.json.JsonNull)
+            else put("license_plate", licensePlate)
+        }
+        SupabaseProvider.client.postgrest["cars"]
+            .update({
+                set("license_plate", licensePlate)
+            }) {
+                filter { eq("id", carId) }
+            }
+        val rows = SupabaseProvider.client.postgrest["cars"]
+            .select { filter { eq("id", carId) } }
+            .decodeList<CarDto>()
+        rows.first().toDomain()
+    }
+
+    override suspend fun getDocuments(carId: String): List<Document> = withContext(Dispatchers.IO) {
+        val rows = SupabaseProvider.client.postgrest["documents"]
+            .select {
+                filter { eq("car_id", carId); eq("status", "ready") }
+                order("created_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+            }
+            .decodeList<DocumentDto>()
+        rows.map { it.toDomain() }
+    }
+
+    override suspend fun beginDocumentUpload(carId: String, documentId: String, name: String, originalFilename: String, sizeBytes: Long): Pair<String, String> = withContext(Dispatchers.IO) {
+        val params = buildJsonObject {
+            put("id", documentId)
+            put("car_id", carId)
+            put("name", name)
+            put("original_filename", originalFilename)
+            put("size_bytes", sizeBytes)
+        }
+        val result = SupabaseProvider.client.postgrest.rpc("begin_document_upload", params)
+            .decodeSingle<BeginUploadDto>()
+        result.bucket_name to result.storage_path
+    }
+
+    override suspend fun uploadDocument(storagePath: String, bytes: ByteArray): Unit = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.storage.from("car-documents").upload(storagePath, bytes)
+    }
+
+    override suspend fun completeDocumentUpload(documentId: String): Unit = withContext(Dispatchers.IO) {
+        val body = buildJsonObject { put("document_id", documentId) }
+        SupabaseProvider.client.functions.invoke(
+            function = "complete-document-upload",
+            body = body,
+            headers = Headers.build { append(HttpHeaders.ContentType, "application/json") }
+        )
+    }
+
+    override suspend fun deleteDocument(documentId: String): Unit = withContext(Dispatchers.IO) {
+        val body = buildJsonObject { put("document_id", documentId) }
+        SupabaseProvider.client.functions.invoke(
+            function = "delete-document",
+            body = body,
+            headers = Headers.build { append(HttpHeaders.ContentType, "application/json") }
+        )
+    }
+
+    override suspend fun downloadDocument(documentId: String): ByteArray = withContext(Dispatchers.IO) {
+        val body = buildJsonObject { put("document_id", documentId) }
+        val response = SupabaseProvider.client.functions.invoke(
+            function = "download-document",
+            body = body,
+            headers = Headers.build { append(HttpHeaders.ContentType, "application/json") }
+        )
+        response.bodyAsBytes()
     }
 
     override suspend fun getServiceRecords(carId: String): List<ServiceRecord> = withContext(Dispatchers.IO) {
@@ -298,6 +391,16 @@ class SupabaseCarRepository : CarRepository {
         brand = brand,
         model = model,
         year = year
+    )
+
+    private fun DocumentDto.toDomain() = Document(
+        id = id,
+        carId = car_id,
+        name = name,
+        originalFilename = original_filename,
+        mimeType = mime_type,
+        sizeBytes = size_bytes,
+        status = status
     )
 
     private fun ServiceRecordDto.toDomain() = ServiceRecord(
