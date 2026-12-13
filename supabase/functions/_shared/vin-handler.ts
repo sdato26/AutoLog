@@ -1,4 +1,9 @@
-import { ApiError, authenticatedPost, invalidInput, uuidFormat } from "./http.ts";
+import {
+    ApiError,
+    authenticatedPost,
+    invalidInput,
+    uuidFormat,
+} from "./http.ts";
 
 export interface DecodedVin {
     vin: string;
@@ -24,7 +29,7 @@ export interface CarInput {
 
 export interface VinServices {
     authenticate(request: Request): Promise<string>;
-    decode(vin: string): Promise<DecodedVin>;
+    decode(userId: string, vin: string): Promise<DecodedVin>;
     save(
         userId: string,
         input: CarInput,
@@ -97,12 +102,16 @@ export function vinHandler(mode: "decode" | "create", services: VinServices) {
         }
         const vin = normalizeVin(body.vin);
         if (mode === "decode") {
-            return await services.decode(vin);
+            return await services.decode(userId, vin);
         }
         const input = carInput(body, vin);
         const existing = await services.save(userId, input, null);
         const data = existing ??
-            await services.save(userId, input, await services.decode(vin));
+            await services.save(
+                userId,
+                input,
+                await services.decode(userId, vin),
+            );
         if (!data) {
             throw new ApiError(
                 503,
