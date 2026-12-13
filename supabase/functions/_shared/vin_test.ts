@@ -185,21 +185,29 @@ Deno.test("provider failure does not attempt a database write", async () => {
     equal((await response.json()).error.retryable, true);
 });
 
-Deno.test("LADA decodes only listed model codes and modern model years", () => {
+Deno.test("LADA covers all 24 model/year pairs locally and rejects unlisted codes", async () => {
     for (
-        const [vin, model, year] of [
-            ["XTA219040N0000001", "Granta", 2022],
-            ["XTA219140V0000001", "Granta", 2027],
-            ["XTAGFL150S0000001", "Vesta", 2025],
-            ["XTAGFK150T0000001", "Vesta", 2026],
+        const [code, model] of [
+            ["219040", "Granta"],
+            ["219140", "Granta"],
+            ["GFL150", "Vesta"],
+            ["GFK150", "Vesta"],
         ] as const
     ) {
-        const car = decodeLada(vin);
-        deepEqual(
-            [car?.vin, car?.brand, car?.model, car?.year, car?.provider],
-            [vin, "LADA", model, year, "lada_model_code"],
-        );
-        deepEqual(Object.values(car!.specifications), [null, null, null, null]);
+        for (const [offset, letter] of [..."NPRSTV"].entries()) {
+            const vin = `XTA${code}${letter}0000001`;
+            const car = await decodeVehicle(owner, vin, "mock-key", fail);
+            deepEqual(
+                [car.vin, car.brand, car.model, car.year, car.provider],
+                [vin, "LADA", model, 2022 + offset, "lada_model_code"],
+            );
+            deepEqual(Object.values(car.specifications), [
+                null,
+                null,
+                null,
+                null,
+            ]);
+        }
     }
     for (
         const vin of [
@@ -217,9 +225,52 @@ const chineseVin = "LNNBBDAT3SD000001";
 const unavailableModel = (vin: string) =>
     Response.json({ Results: [{ VIN: vin, ErrorCode: "7", Model: "" }] });
 
+Deno.test("XZG uses Cardog only on incomplete vPIC and rejects a mismatched VIN", async () => {
+    const target = "XZGABCDE1T0000001";
+    const calls: string[] = [];
+    const fetcher: typeof fetch = (input, init) => {
+        const host = new URL(String(input)).hostname;
+        calls.push(host);
+        if (host === "vpic.nhtsa.dot.gov") {
+            return Promise.resolve(unavailableModel(target));
+        }
+        deepEqual(JSON.parse(String(init?.body)), { vins: [target] });
+        return provider({ ...record, VIN: chineseVin })();
+    };
+    await rejects(decodeVehicle(owner, target, "mock-key", fetcher), {
+        code: "VIN_INCOMPLETE",
+    });
+    deepEqual(calls, ["vpic.nhtsa.dot.gov", "api.cardog.app"]);
+
+    const { fetcher: complete } = cardogMock();
+    const decoded = await decodeVehicle(owner, target, "mock-key", complete);
+    deepEqual([decoded.vin, decoded.provider], [target, "cardog"]);
+});
+
+Deno.test("vPIC outages and throttling never spend Cardog quota for L or XZG", async () => {
+    for (const vin of [chineseVin, "XZGABCDE1T0000001"]) {
+        for (
+            const [status, code] of [
+                [429, "RATE_LIMITED"],
+                [503, "VIN_PROVIDER_ERROR"],
+            ] as const
+        ) {
+            const hosts: string[] = [];
+            const fetcher: typeof fetch = (input) => {
+                hosts.push(new URL(String(input)).hostname);
+                return Promise.resolve(new Response(null, { status }));
+            };
+            await rejects(decodeVehicle(owner, vin, "mock-key", fetcher), {
+                code,
+            });
+            deepEqual(hosts, ["vpic.nhtsa.dot.gov"]);
+        }
+    }
+});
+
 Deno.test("Cardog receives the key only on its own request and only after an incomplete vPIC result", async () => {
     const hosts: string[] = [];
-    const fetcher: typeof fetch = async (input, init) => {
+    const fetcher: typeof fetch = (input, init) => {
         const url = new URL(String(input));
         hosts.push(url.host);
         const headers = new Headers(init?.headers);
@@ -230,7 +281,7 @@ Deno.test("Cardog receives the key only on its own request and only after an inc
             equal(init?.method ?? "GET", "GET");
             equal(headers.has("x-api-key"), false);
             equal(headers.has("Idempotency-Key"), false);
-            return unavailableModel(chineseVin);
+            return Promise.resolve(unavailableModel(chineseVin));
         }
         equal(url.host, "api.cardog.app");
         equal(url.pathname, "/v2/vin/batch");
@@ -241,7 +292,7 @@ Deno.test("Cardog receives the key only on its own request and only after an inc
         equal(headers.get("Cardog-Version"), "2026-10-26");
         match(headers.get("Idempotency-Key") ?? "", /^[0-9a-f]{64}$/);
         deepEqual(JSON.parse(String(init?.body)), { vins: [chineseVin] });
-        return Response.json({
+        return Promise.resolve(Response.json({
             Results: [{
                 VIN: chineseVin,
                 Make: "Chery",
@@ -249,7 +300,7 @@ Deno.test("Cardog receives the key only on its own request and only after an inc
                 ModelYear: "2025",
                 ErrorCode: "0",
             }],
-        });
+        }));
     };
     const car = await decodeVehicle(owner, chineseVin, "test-only", fetcher);
     deepEqual([car.provider, car.brand, car.model, car.year], [
@@ -271,10 +322,10 @@ Deno.test("LADA, successful primary decodes, missing keys and unrelated VINs use
         "Granta",
     );
     let requests = 0;
-    const fetcher: typeof fetch = async (input) => {
+    const fetcher: typeof fetch = (input) => {
         equal(new URL(String(input)).host, "vpic.nhtsa.dot.gov");
         requests++;
-        return unavailableModel(chineseVin);
+        return Promise.resolve(unavailableModel(chineseVin));
     };
     await rejects(decodeVehicle(owner, chineseVin, undefined, fetcher), {
         code: "VIN_INCOMPLETE",
@@ -304,12 +355,14 @@ Deno.test("Cardog distinguishes missing data, quota, throttling and upstream fai
             [200, "VIN_INCOMPLETE"],
         ] as const
     ) {
-        const fetcher: typeof fetch = async (input) =>
-            new URL(String(input)).host === "vpic.nhtsa.dot.gov"
-                ? unavailableModel(chineseVin)
-                : status === 200
-                ? unavailableModel(chineseVin)
-                : new Response(null, { status });
+        const fetcher: typeof fetch = (input) =>
+            Promise.resolve(
+                new URL(String(input)).host === "vpic.nhtsa.dot.gov"
+                    ? unavailableModel(chineseVin)
+                    : status === 200
+                    ? unavailableModel(chineseVin)
+                    : new Response(null, { status }),
+            );
         await rejects(decodeVehicle(owner, chineseVin, "test", fetcher), {
             code,
         });

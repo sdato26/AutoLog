@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "supabase/**"
+      - "output/pdf/demo-service-order.pdf"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/database.yml"
@@ -12,6 +13,7 @@ on:
     branches: [main]
     paths:
       - "supabase/**"
+      - "output/pdf/demo-service-order.pdf"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/database.yml"
@@ -49,18 +51,10 @@ jobs:
         run: npm run db:lint
       - name: Check constraints and access for two users and a guest
         run: npm run db:test
-      - name: Verify mileage edits through the app API
-        run: npm run test:mileage-edits
-      - name: Verify car deletion through Auth, Storage and Edge Functions
-        run: |
-          npx supabase seed buckets --network-id autolog-local
-          npm run test:delete-car
-      - name: Run the garage scenario with two local accounts
-        run: npm run demo:garage -- --local
-      - name: Verify private PDF upload, download and cancellation
-        run: npm run test:documents
-      - name: Verify the personal journal through the app API
-        run: npm run test:journal
+      - name: Prepare the private PDF bucket
+        run: npx supabase seed buckets --network-id autolog-local
+      - name: Check mileage, journal, deletion, PDF and the full local garage scenario
+        run: npm run test:acceptance
       - name: Stop local Supabase
         if: always()
         run: npm run db:stop

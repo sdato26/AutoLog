@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/язык-Kotlin-7F52FF?style=flat-square&amp;logo=kotlin&amp;logoColor=white" alt="Kotlin">
   <img src="https://img.shields.io/badge/UI-Jetpack_Compose-4285F4?style=flat-square&amp;logo=jetpackcompose&amp;logoColor=white" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/данные-Supabase-3ECF8E?style=flat-square&amp;logo=supabase&amp;logoColor=white" alt="Supabase">
-  <img src="https://img.shields.io/badge/статус-разработка_MVP-95A4BD?style=flat-square" alt="Разработка MVP">
+  <img src="https://img.shields.io/badge/статус-интеграция_MVP-95A4BD?style=flat-square" alt="Интеграция MVP">
 </p>
 
 <p align="center">
@@ -28,7 +28,9 @@
 
 История остаётся у владельца независимо от того, в каком сервисе обслуживается автомобиль. Приложение использует введённые данные и не определяет фактический износ деталей.
 
-> На общем стенде Supabase проверили вход, расшифровку VIN, сохранение машины с первым показанием, загрузку и скачивание приватного PDF, удаление документа и машины с историей. Для проверки из Android подготовлены демонстрационные данные и заказ-наряд. [Сценарий и команда запуска](docs/demo.md) · [Подключение и примеры запросов](docs/integration.md)
+> **Проверяем интеграцию с Android.** Серверные операции первой версии реализованы. На общем стенде доступны исправление и удаление показаний. Перед защитой нужно пройти весь сценарий в одной сборке на телефоне и проверить доступ с двух аккаунтов.
+>
+> [Демонстрация гаража](docs/demo.md) · [Контракт Android](docs/integration.md) · [Какие VIN распознаём](docs/vin-coverage.md)
 
 ## Сценарий первой версии
 
@@ -38,7 +40,7 @@
 | :--- | :--- |
 | Аккаунт | Регистрация, вход, выход и сохранение сессии |
 | Гараж | Несколько автомобилей, характеристики по VIN и госномер |
-| Пробег | Текущее значение и история показаний |
+| Пробег | История, исправление показаний и пересчёт текущего пробега |
 | Обслуживание | Записи о ТО и ремонтах с датой, пробегом и стоимостью |
 | Расходы | Отдельные затраты с категорией, суммой и датой |
 | Документы | PDF-файлы, связанные с конкретным автомобилем |
@@ -61,7 +63,7 @@ flowchart LR
 
 Supabase предоставляет авторизацию, PostgreSQL, доступ к данным и файловое хранилище. Ограничения БД и RLS обеспечивают правила доступа; Edge Functions нужны для VIN-интеграции и операций, затрагивающих БД и файлы.
 
-Подробности и обоснование решений — в [архитектуре](docs/architecture.md). Схема представляет целевую систему; её компоненты будут добавляться поэтапно.
+[Как сервер проверяет VIN, пересчитывает пробег и удаляет документы](docs/architecture.md)
 
 ## Как делим работу
 
@@ -77,19 +79,19 @@ Supabase предоставляет авторизацию, PostgreSQL, дост
 
 ```text
 AutoLog/
-├── app/                   # Место для Android-модуля
+├── app/                   # Android-приложение на Kotlin и Compose
 ├── supabase/
 │   ├── config.toml        # Локальное окружение Supabase
 │   ├── migrations/        # SQL-миграции, ограничения и RLS
-│   ├── functions/         # Будущие Edge Functions
-│   └── tests/             # pgTAP: ограничения и доступ A/B/гостя
+│   ├── functions/         # Edge Functions для VIN, машин и PDF
+│   └── tests/             # pgTAP и HTTP-сценарии с двумя аккаунтами и гостем
 ├── docs/
 │   ├── assets/            # Оформление репозитория
 │   ├── mvp.md             # Сценарии и границы первой версии
 │   ├── architecture.md    # Компоненты и ключевые решения
 │   ├── team.md            # Ответственность и порядок интеграции
-│   ├── data-model.md      # Проект схемы данных
-│   ├── integration.md     # Черновик контракта для Android
+│   ├── data-model.md      # Схема, ограничения и матрица доступа
+│   ├── integration.md     # Запросы, ответы и ошибки для Android
 │   └── roadmap.md         # Этапы и критерии готовности
 ├── .github/               # Шаблоны задач и pull request
 ├── package.json           # Supabase CLI и команды разработки
@@ -105,11 +107,17 @@ git clone https://github.com/sdato26/AutoLog.git
 cd AutoLog
 ```
 
-1. Прочитайте [MVP](docs/mvp.md) и [распределение работы](docs/team.md).
-2. Согласуйте [модель данных](docs/data-model.md) и [контракт интеграции](docs/integration.md).
-3. Возьмите задачу из [плана](docs/roadmap.md) и создайте отдельную ветку по [правилам Git](CONTRIBUTING.md).
+**Android.** Откройте корень проекта в Android Studio. На экране входа выберите «Посмотреть демо-гараж». Для личного гаража укажите URL и публичный ключ Supabase в `local.properties` по [инструкции](docs/integration.md#подключение-android-к-стенду).
 
-Android-проект открывается из корня репозитория. Для локальной БД нужны Node.js 24+ и запущенный Docker. [Окружение Android](app/README.md) · [Запуск и проверка Supabase](supabase/README.md)
+**Сервер.** Для проверки функций нужны Node.js 24+ и npm. Тесты имитируют ответы VIN-провайдеров и не расходуют кредиты.
+
+```sh
+npm ci
+npm run edge:check
+npm run edge:test
+```
+
+С Docker можно [поднять локальный Supabase](supabase/README.md#проверка-всего-сценария) и выполнить `npm run test:acceptance`. Контрольная сумма в гараже за ноябрь составляет **4 650 ₽** с учётом одного ТО и парковки.
 
 ## Документация
 
