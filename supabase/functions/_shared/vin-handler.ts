@@ -19,12 +19,23 @@ export interface DecodedVin {
     provider: string;
 }
 
-export interface CarInput {
+interface Registration {
     id: string;
-    vin: string;
     license_plate: string | null;
     initial_mileage: number;
     recorded_on: string;
+}
+
+export interface CarInput extends Registration {
+    vin: string;
+}
+
+export interface ManualCarInput extends Registration {
+    mode: "manual";
+    vin: string | null;
+    brand: string;
+    model: string;
+    year: number;
 }
 
 export interface VinServices {
@@ -32,7 +43,7 @@ export interface VinServices {
     decode(userId: string, vin: string): Promise<DecodedVin>;
     save(
         userId: string,
-        input: CarInput,
+        input: CarInput | ManualCarInput,
         decoded: DecodedVin | null,
     ): Promise<object | null>;
 }
@@ -49,7 +60,7 @@ function normalizeVin(input: unknown): string {
     return vin.toUpperCase();
 }
 
-function carInput(body: Record<string, unknown>, vin: string): CarInput {
+function registration(body: Record<string, unknown>): Registration {
     const { id, license_plate, initial_mileage, recorded_on } = body;
     if (typeof id !== "string" || !uuidFormat.test(id)) {
         invalidInput("Укажите UUID автомобиля.");
@@ -75,43 +86,84 @@ function carInput(body: Record<string, unknown>, vin: string): CarInput {
         invalidInput("Госномер должен быть строкой или null.");
     }
     const plate = license_plate?.trim() || null;
-    if (plate && [...plate].length > 32) {
-        invalidInput("Госномер длиннее 32 символов.");
+    if (plate && ([...plate].length > 32 || /\p{Cc}/u.test(plate))) {
+        invalidInput("Укажите госномер до 32 символов в одну строку.");
     }
 
     return {
         id: id.toLowerCase(),
-        vin,
         license_plate: plate,
         initial_mileage,
         recorded_on,
     };
 }
 
+function carName(value: unknown): string {
+    const text = typeof value === "string" ? value.trim() : "";
+    if (!text || [...text].length > 120 || /\p{Cc}/u.test(text)) {
+        invalidInput(
+            "Укажите марку и модель от 1 до 120 символов в одну строку.",
+        );
+    }
+    return text;
+}
+
+function manualInput(body: Record<string, unknown>): ManualCarInput {
+    const { vin, brand, model, year } = body;
+    const maxYear = Math.min(2100, new Date().getUTCFullYear() + 1);
+    if (
+        typeof year !== "number" || !Number.isInteger(year) ||
+        year < 1980 || year > maxYear
+    ) invalidInput(`Укажите год от 1980 до ${maxYear}.`);
+    return {
+        ...registration(body),
+        mode: "manual",
+        vin: vin == null || (typeof vin === "string" && !vin.trim())
+            ? null
+            : normalizeVin(vin),
+        brand: carName(brand),
+        model: carName(model),
+        year,
+    };
+}
+
+const createFields = [
+    "id",
+    "vin",
+    "license_plate",
+    "initial_mileage",
+    "recorded_on",
+];
+const manualFields = [...createFields, "mode", "brand", "model", "year"];
+
 export function vinHandler(mode: "decode" | "create", services: VinServices) {
     return authenticatedPost(services.authenticate, async (userId, body) => {
-        const keys = mode === "decode" ? ["vin"] : [
-            "id",
-            "vin",
-            "license_plate",
-            "initial_mileage",
-            "recorded_on",
-        ];
+        const manual = mode === "create" && body.mode === "manual";
+        const keys = mode === "decode"
+            ? ["vin"]
+            : manual
+            ? manualFields
+            : createFields;
         if (Object.keys(body).some((key) => !keys.includes(key))) {
             invalidInput("В запросе есть неподдерживаемые поля.");
         }
-        const vin = normalizeVin(body.vin);
         if (mode === "decode") {
-            return await services.decode(userId, vin);
+            return await services.decode(userId, normalizeVin(body.vin));
         }
-        const input = carInput(body, vin);
-        const existing = await services.save(userId, input, null);
-        const data = existing ??
-            await services.save(
-                userId,
-                input,
-                await services.decode(userId, vin),
-            );
+        let data: object | null;
+        if (manual) {
+            // A user must explicitly confirm manual entry. Never infer it from a failed decode.
+            data = await services.save(userId, manualInput(body), null);
+        } else {
+            const vin = normalizeVin(body.vin);
+            const input = { ...registration(body), vin };
+            data = await services.save(userId, input, null) ??
+                await services.save(
+                    userId,
+                    input,
+                    await services.decode(userId, vin),
+                );
+        }
         if (!data) {
             throw new ApiError(
                 503,
