@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -122,7 +124,7 @@ fun CarDetailScreen(
                     error?.let { message ->
                         Text(
                             text = message,
-                            color = Color.Red,
+                            color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                         )
                     }
@@ -132,7 +134,7 @@ fun CarDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
-                            Card(modifier = Modifier.fillMaxWidth()) {
+                            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                                 Box(modifier = Modifier.padding(8.dp).fillMaxWidth()) {
                                     Column(modifier = Modifier.padding(top = 8.dp, start = 8.dp, end = 48.dp, bottom = 8.dp)) {
                                         Text(text = "${state.car.brand} ${state.car.model}", fontSize = 22.sp)
@@ -220,7 +222,7 @@ fun CarDetailScreen(
                                 showDeleteCarDialog.value = false
                                 onCarDeleted()
                             }) {
-                                Text(text = "Удалить", color = Color.Red)
+                                Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
                             }
                         },
                         dismissButton = {
@@ -240,7 +242,7 @@ fun CarDetailScreen(
                                 viewModel.deleteDocument(document.id)
                                 documentToDelete.value = null
                             }) {
-                                Text(text = "Удалить", color = Color.Red)
+                                Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
                             }
                         },
                         dismissButton = {
@@ -283,7 +285,7 @@ private fun EditCarDialog(
                 TextButton(onClick = onDeleteClick) {
                     Text(
                         text = "Удалить автомобиль",
-                        color = Color.Red
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             }
