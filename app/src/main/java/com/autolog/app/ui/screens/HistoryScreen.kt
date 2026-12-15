@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -129,7 +131,7 @@ fun HistoryScreen(
                         viewModel.deleteExpense(expense.id, content.car.id)
                         expenseToDelete.value = null
                     }) {
-                        Text(text = "Удалить", color = androidx.compose.ui.graphics.Color.Red)
+                        Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
                     }
                 },
                 dismissButton = {
@@ -481,7 +483,7 @@ private fun EditMileageDialog(
                 }, enabled = !saving && !deleting) {
                     Text(
                         text = "Удалить запись",
-                        color = androidx.compose.ui.graphics.Color.Red
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             }
@@ -512,7 +514,7 @@ private fun MileageTab(
         addError?.let { message ->
             Text(
                 text = message,
-                color = androidx.compose.ui.graphics.Color.Red,
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
         }
@@ -548,7 +550,7 @@ private fun ServiceTab(
         addError?.let { message ->
             Text(
                 text = message,
-                color = androidx.compose.ui.graphics.Color.Red,
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
         }
@@ -570,7 +572,11 @@ private fun ServiceTab(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(services) { record ->
-                Card(modifier = Modifier.fillMaxWidth(), onClick = { onRecordEdit(record) }) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onRecordEdit(record) },
+                    shape = RoundedCornerShape(16.dp)
+                ) {
                     Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
                         Text(text = record.title, fontSize = 16.sp)
                         Spacer(modifier = Modifier.height(2.dp))
@@ -685,7 +691,7 @@ private fun ServiceDialog(
                 TextButton(onClick = onDelete) {
                     Text(
                         text = "Удалить",
-                        color = androidx.compose.ui.graphics.Color.Red
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             } else {
@@ -708,7 +714,7 @@ private fun ExpensesTab(
         addError?.let { message ->
             Text(
                 text = message,
-                color = androidx.compose.ui.graphics.Color.Red,
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
         }
@@ -730,7 +736,11 @@ private fun ExpensesTab(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(expenses) { expense ->
-                Card(modifier = Modifier.fillMaxWidth(), onClick = { onExpenseClick(expense) }) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onExpenseClick(expense) },
+                    shape = RoundedCornerShape(16.dp)
+                ) {
                     Row(
                         modifier = Modifier.padding(16.dp).fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
