@@ -1,7 +1,8 @@
 import { ApiError, asObject, invalidInput, uuidFormat } from "./http.ts";
 import { serverHeaders, supabaseRequest } from "./supabase.ts";
 
-import { documentRpc, removeDocumentFiles } from "./documents.ts";
+import { documentRpc, removeStoredFiles } from "./documents.ts";
+import { coverPath } from "./car-photo.ts";
 
 async function nextBatch(owner: string, carId: string): Promise<string[]> {
     const failure = new ApiError(503, "DATABASE_UNAVAILABLE", "База данных недоступна.", true);
@@ -24,9 +25,15 @@ async function nextBatch(owner: string, carId: string): Promise<string[]> {
     return data;
 }
 
-async function cleanBatch(paths: string[], owner: string, carId: string) {
-    await removeDocumentFiles(paths);
-    await documentRpc("ack_car_document_cleanup", { p_user_id: owner, p_car_id: carId, p_paths: paths });
+export async function cleanBatch(
+    paths: string[], owner: string, carId: string,
+    remove = removeStoredFiles, acknowledge = documentRpc,
+) {
+    const cover = coverPath(owner, carId);
+    if (paths.includes(cover)) await remove("car-photos", [cover]);
+    // Include orphaned files in the document bucket, even a coincidentally identical key.
+    await remove("car-documents", paths);
+    await acknowledge("ack_car_document_cleanup", { p_user_id: owner, p_car_id: carId, p_paths: paths });
 }
 
 export async function deleteCar(

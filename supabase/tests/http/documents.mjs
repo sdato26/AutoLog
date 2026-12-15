@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
-import { withCars, localSettings } from "./fixtures.mjs";
+import { finishUploadAfterDelete, withCars, localSettings } from "./fixtures.mjs";
 
 function samplePdf() {
     let file = "%PDF-1.4\n";
@@ -16,25 +14,6 @@ function samplePdf() {
     const xref = file.length;
     return file + "xref\n0 4\n0000000000 65535 f \n" + offsets.map(n => String(n).padStart(10, "0") + " 00000 n \n").join("") +
         "trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
-}
-
-// Keep the HTTP body open until deletion has completed, then deliver the remaining bytes.
-async function finishUploadAfterDelete(url, auth, erase) {
-    const send = url.protocol === "https:" ? httpsRequest : httpRequest;
-    const req = send(url, { method: "POST", headers: { ...auth, "Content-Type": "application/pdf", "Content-Length": 131072 } });
-    req.setTimeout(30000, () => req.destroy(new Error("Test upload timed out")));
-    const response = new Promise((resolve, reject) => {
-        req.on("response", res => { res.resume(); resolve(res.statusCode); });
-        req.on("error", reject);
-    });
-    response.catch(() => {}); // A server may reject the stream before the second write.
-    try {
-        await new Promise((resolve, reject) => req.write(Buffer.alloc(65536), error => error ? reject(error) : resolve()));
-        await erase();
-        req.end(Buffer.alloc(65536));
-        const status = await response;
-        assert.ok(status >= 400, "An upload finishing after deletion must be rejected");
-    } finally { req.destroy(); }
 }
 
 export async function checkDocuments(origin, publicKey, serverKey) {

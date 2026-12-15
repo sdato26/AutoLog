@@ -44,6 +44,11 @@ public = false
 file_size_limit = "10MiB"
 allowed_mime_types = ["application/pdf"]
 
+[storage.buckets.car-photos]
+public = false
+file_size_limit = "5MiB"
+allowed_mime_types = ["image/jpeg"]
+
 [storage.s3_protocol]
 enabled = false
 
@@ -89,4 +94,7 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.download-document]
+verify_jwt = false
+
+[functions.car-photo]
 verify_jwt = false

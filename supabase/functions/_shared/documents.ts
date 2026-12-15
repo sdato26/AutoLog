@@ -6,8 +6,8 @@ const storageError = () => new ApiError(503, "STORAGE_UNAVAILABLE", "Храни�
 const invalidPdf = () => new ApiError(415, "FILE_TYPE_UNSUPPORTED", "Выберите PDF-документ.");
 const wrongSize = () => new ApiError(400, "FILE_SIZE_MISMATCH", "Размер файла отличается от заявленного.");
 
-export async function removeDocumentFiles(paths: string[]) {
-    const response = await supabaseRequest("/storage/v1/object/car-documents", {
+export async function removeStoredFiles(bucket: "car-documents" | "car-photos", paths: string[]) {
+    const response = await supabaseRequest("/storage/v1/object/" + bucket, {
         method: "DELETE", headers: serverHeaders(), body: JSON.stringify({ prefixes: paths }),
     }, storageError());
     if (!response.ok) throw storageError();
@@ -105,7 +105,7 @@ export function documentHandler(mode: "complete" | "delete" | "download") {
             doc.storage_path !== owner + "/" + doc.car_id + "/" + id + ".pdf") throw databaseError();
         const path = String(doc.storage_path);
         if (mode === "delete") {
-            await removeDocumentFiles([path]);
+            await removeStoredFiles("car-documents", [path]);
             await step("finish_delete");
             return deleted;
         }
