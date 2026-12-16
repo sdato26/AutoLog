@@ -61,7 +61,7 @@ class HistoryViewModel(
                 repository.updateMileageRecord(record.id, mileage, recordedOn)
                 load(record.carId)
             } catch (e: Exception) {
-                _addError.value = "Не удалось изменить запись: ${e.message}"
+                _addError.value = ErrorMessages.friendly(e, "Не удалось изменить запись")
             }
         }
     }
@@ -71,12 +71,9 @@ class HistoryViewModel(
         viewModelScope.launch {
             try {
                 repository.addServiceRecord(carId, title, performedOn, mileage, costMinor)
-                costMinor?.let {
-                    repository.addExpenseFromService(carId, title, it, performedOn, mileage)
-                }
                 load(carId)
             } catch (e: Exception) {
-                _addError.value = "Не удалось добавить работу: ${e.message}"
+                _addError.value = ErrorMessages.friendly(e, "Не удалось добавить работу")
             }
         }
     }
@@ -88,7 +85,7 @@ class HistoryViewModel(
                 repository.updateServiceRecord(recordId, title, performedOn, mileage, costMinor)
                 load(carId)
             } catch (e: Exception) {
-                _addError.value = "Не удалось изменить работу: ${e.message}"
+                _addError.value = ErrorMessages.friendly(e, "Не удалось изменить работу")
             }
         }
     }
@@ -100,7 +97,7 @@ class HistoryViewModel(
                 repository.deleteServiceRecord(recordId)
                 load(carId)
             } catch (e: Exception) {
-                _addError.value = "Не удалось удалить работу: ${e.message}"
+                _addError.value = ErrorMessages.friendly(e, "Не удалось удалить работу")
             }
         }
     }
@@ -112,7 +109,7 @@ class HistoryViewModel(
                 repository.deleteExpense(expenseId)
                 load(carId)
             } catch (e: Exception) {
-                _addError.value = "Не удалось удалить расход: ${e.message}"
+                _addError.value = ErrorMessages.friendly(e, "Не удалось удалить расход")
             }
         }
     }
@@ -124,7 +121,7 @@ class HistoryViewModel(
                 repository.addMileageRecord(carId, mileage, recordedOn)
                 load(carId)
             } catch (e: Exception) {
-                _addError.value = "Не удалось добавить пробег: ${e.message}"
+                _addError.value = ErrorMessages.friendly(e, "Не удалось добавить пробег")
             }
         }
     }

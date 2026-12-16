@@ -83,8 +83,7 @@ class AddCarViewModel(
                 }
                 _uiState.value = AddCarUiState.Preview(decodedPreview!!)
             } catch (e: Exception) {
-                                val code = Regex("\"code\":\"([A-Z_]+)\"").find(e.message ?: "")?.groupValues?.get(1)
-_vinError.value = "Не удалось расшифровать VIN: ${code}"
+                _vinError.value = ErrorMessages.friendly(e, "Не удалось распознать VIN. Проверьте номер и попробуйте ещё раз")
                 _uiState.value = AddCarUiState.InputVin
             }
         }
@@ -131,7 +130,7 @@ _vinError.value = "Не удалось расшифровать VIN: ${code}"
                 if (saved) {
                     _uiState.value = AddCarUiState.Done
                 } else {
-_mileageError.value = "Не удалось сохранить автомобиль: ${e.message}"
+_mileageError.value = ErrorMessages.friendly(e, "Не удалось сохранить автомобиль")
                 _uiState.value = AddCarUiState.Preview(preview)
                 }
             }
