@@ -414,6 +414,18 @@ class SupabaseCarRepository : CarRepository {
         rows.first { it.description == title }.toExpenseDomain()
     }
 
+    override suspend fun updateExpense(expenseId: String, description: String, amountMinor: Long, spentOn: String, mileage: Int): Unit = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest["expenses"]
+            .update({
+                set("description", description)
+                set("amount_minor", amountMinor)
+                set("spent_on", spentOn)
+                set("mileage", mileage)
+            }) {
+                filter { eq("id", expenseId) }
+            }
+    }
+
     override suspend fun getCar(carId: String): Car = withContext(Dispatchers.IO) {
         val rows = SupabaseProvider.client.postgrest["cars"]
             .select {

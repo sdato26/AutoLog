@@ -52,6 +52,8 @@ interface CarRepository {
 
     suspend fun deleteExpense(expenseId: String)
 
+    suspend fun updateExpense(expenseId: String, description: String, amountMinor: Long, spentOn: String, mileage: Int)
+
     suspend fun updateLicensePlate(carId: String, licensePlate: String?): Car
 
     suspend fun getDocuments(carId: String): List<Document>

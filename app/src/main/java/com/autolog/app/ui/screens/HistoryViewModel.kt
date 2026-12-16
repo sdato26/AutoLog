@@ -71,6 +71,14 @@ class HistoryViewModel(
         viewModelScope.launch {
             try {
                 repository.addServiceRecord(carId, title, performedOn, mileage, costMinor)
+                if (costMinor != null) {
+                    try {
+                        repository.addExpenseFromService(carId, title, costMinor, performedOn, mileage)
+                    } catch (e: Exception) {
+                        _addError.value = "Работа сохранена, но расход не создался: " +
+                            ErrorMessages.friendly(e, "попробуйте ещё раз")
+                    }
+                }
                 load(carId)
             } catch (e: Exception) {
                 _addError.value = ErrorMessages.friendly(e, "Не удалось добавить работу")
@@ -78,11 +86,19 @@ class HistoryViewModel(
         }
     }
 
-    fun updateService(recordId: String, carId: String, title: String, performedOn: String, mileage: Int, costMinor: Long?) {
+    fun updateService(record: ServiceRecord, carId: String, title: String, performedOn: String, mileage: Int, costMinor: Long?) {
         _addError.value = null
         viewModelScope.launch {
             try {
-                repository.updateServiceRecord(recordId, title, performedOn, mileage, costMinor)
+                repository.updateServiceRecord(record.id, title, performedOn, mileage, costMinor)
+                val linked = repository.getExpenses(carId).firstOrNull {
+                    it.description == record.title && it.spentOn == record.performedOn && it.mileage == record.mileage
+                }
+                when {
+                    costMinor == null -> linked?.let { repository.deleteExpense(it.id) }
+                    linked != null -> repository.updateExpense(linked.id, title, costMinor, performedOn, mileage)
+                    else -> repository.addExpenseFromService(carId, title, costMinor, performedOn, mileage)
+                }
                 load(carId)
             } catch (e: Exception) {
                 _addError.value = ErrorMessages.friendly(e, "Не удалось изменить работу")
@@ -90,11 +106,15 @@ class HistoryViewModel(
         }
     }
 
-    fun deleteService(recordId: String, carId: String) {
+    fun deleteService(record: ServiceRecord, carId: String) {
         _addError.value = null
         viewModelScope.launch {
             try {
-                repository.deleteServiceRecord(recordId)
+                repository.deleteServiceRecord(record.id)
+                val linked = repository.getExpenses(carId).firstOrNull {
+                    it.description == record.title && it.spentOn == record.performedOn && it.mileage == record.mileage
+                }
+                linked?.let { repository.deleteExpense(it.id) }
                 load(carId)
             } catch (e: Exception) {
                 _addError.value = ErrorMessages.friendly(e, "Не удалось удалить работу")
