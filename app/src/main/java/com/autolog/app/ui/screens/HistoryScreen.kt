@@ -72,6 +72,7 @@ fun HistoryScreen(
     val viewModel: HistoryViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
     val addError by viewModel.addError.collectAsState()
+    val mileageSaved by viewModel.mileageSaved.collectAsState()
     val showAddDialog = remember { mutableStateOf(false) }
     val editingRecord = remember { mutableStateOf<MileageRecord?>(null) }
     val showServiceDialog = remember { mutableStateOf(false) }
@@ -119,11 +120,11 @@ fun HistoryScreen(
                 existing = svc,
                 onDismiss = { editingService.value = null },
                 onSave = { title, date, mileage, costMinor ->
-                    viewModel.updateService(svc.id, content.car.id, title, date, mileage, costMinor)
+                    viewModel.updateService(svc, content.car.id, title, date, mileage, costMinor)
                     editingService.value = null
                 },
                 onDelete = {
-                    viewModel.deleteService(svc.id, content.car.id)
+                    viewModel.deleteService(svc, content.car.id)
                     editingService.value = null
                 }
             )
@@ -159,9 +160,16 @@ fun HistoryScreen(
                 onDismiss = { showAddDialog.value = false },
                 onConfirm = { mileage, date ->
                     viewModel.addMileage(carId = current.car.id, mileage = mileage, recordedOn = date)
-                    showAddDialog.value = false
-                }
+                },
+                serverError = addError
             )
+        }
+    }
+
+    LaunchedEffect(mileageSaved) {
+        if (mileageSaved) {
+            showAddDialog.value = false
+            viewModel.resetMileageSaved()
         }
     }
 
@@ -257,8 +265,7 @@ fun HistoryScreen(
                                 car = state.car,
                                 records = state.records,
                                 onRecordEdit = { record -> editingRecord.value = record },
-                                showAdd = { showAddDialog.value = true },
-                                addError = addError
+                                showAdd = { showAddDialog.value = true }
                             )
                             1 -> ServiceTab(
                                 services = state.services,
@@ -326,7 +333,7 @@ private fun MileageList(
                     modifier = Modifier.padding(16.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = record.recordedOn, fontSize = 14.sp)
+                    Text(text = formatIsoDate(record.recordedOn), fontSize = 14.sp)
                     Text(
                         text = String.format(java.util.Locale.US, "%,d км", record.mileage),
                         fontSize = 14.sp
@@ -340,6 +347,7 @@ private fun MileageList(
 @Composable
 private fun AddMileageDialog(
     car: Car,
+    serverError: String?,
     onDismiss: () -> Unit,
     onConfirm: (Int, String) -> Unit
 ) {
@@ -354,8 +362,11 @@ private fun AddMileageDialog(
             mileageText.isEmpty() -> errorText = "Введите пробег"
             mileage == null || mileage < 0 -> errorText = "Пробег должен быть неотрицательным числом"
 
-            !isValidDate(dateText) -> errorText = "Введите существующую дату"
-            else -> onConfirm(mileage!!, dateText)
+            else -> {
+                val isoDate = toIsoDate(dateText)
+                if (isoDate == null) errorText = "Введите существующую дату"
+                else onConfirm(mileage!!, isoDate)
+            }
         }
     }
 
@@ -386,9 +397,15 @@ private fun AddMileageDialog(
                         dateCursor = androidx.compose.ui.text.TextRange(formatted.length)
                     },
                     label = { Text(text = "Дата") },
-                    placeholder = { Text(text = "ГГГГ-ММ-ДД") },
+                    placeholder = { Text(text = "ДД-ММ-ГГГГ") },
                     isError = errorText != null,
-                    supportingText = { if (errorText != null) Text(text = errorText!!) },
+                    supportingText = {
+                        if (errorText != null) {
+                            Text(text = errorText!!)
+                        } else if (serverError != null) {
+                            Text(text = serverError, color = MaterialTheme.colorScheme.error)
+                        }
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
@@ -415,15 +432,26 @@ private fun formatDateInput(input: String): String {
     val sb = StringBuilder()
     digits.forEachIndexed { index, ch ->
         sb.append(ch)
+        if (index == 1 && digits.length > 2) sb.append('-')
         if (index == 3 && digits.length > 4) sb.append('-')
-        if (index == 5 && digits.length > 6) sb.append('-')
     }
     return sb.toString()
 }
 
-private fun isValidDate(value: String): Boolean {
-    if (!value.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) return false
-    return runCatching { java.time.LocalDate.parse(value) }.isSuccess
+private fun toIsoDate(value: String): String? {
+    if (!value.matches(Regex("[0-9]{2}-[0-9]{2}-[0-9]{4}"))) return null
+    return runCatching {
+        java.time.LocalDate.parse(
+            value,
+            java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")
+        ).toString()
+    }.getOrNull()
+}
+
+private fun formatIsoDate(iso: String): String {
+    if (!iso.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) return iso
+    val parts = iso.split("-")
+    return "${parts[2]}-${parts[1]}-${parts[0]}"
 }
 
 @Composable
@@ -434,7 +462,7 @@ private fun EditMileageDialog(
     onSaved: () -> Unit
 ) {
     var mileageText by remember { mutableStateOf(record.mileage.toString()) }
-    var dateText by remember { mutableStateOf(record.recordedOn) }
+    var dateText by remember { mutableStateOf(formatIsoDate(record.recordedOn)) }
     var dateCursor by remember { mutableStateOf(androidx.compose.ui.text.TextRange(record.recordedOn.length)) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -443,16 +471,17 @@ private fun EditMileageDialog(
 
     fun submit() {
         val mileage = mileageText.toIntOrNull()
+        val isoDate = toIsoDate(dateText)
         when {
             mileageText.isEmpty() -> errorText = "Введите пробег"
             mileage == null || mileage < 0 -> errorText = "Пробег должен быть неотрицательным числом"
-            !isValidDate(dateText) -> errorText = "Введите существующую дату"
+            isoDate == null -> errorText = "Введите существующую дату"
             else -> {
                 saving = true
                 errorText = null
                 scope.launch {
                     try {
-                        SupabaseCarRepository().updateMileageRecord(record.id, mileage!!, dateText)
+                        SupabaseCarRepository().updateMileageRecord(record.id, mileage!!, isoDate)
                         onSaved()
                     } catch (e: Exception) {
                         saving = false
@@ -486,7 +515,7 @@ private fun EditMileageDialog(
                         dateCursor = androidx.compose.ui.text.TextRange(formatted.length)
                     },
                     label = { Text(text = "Дата") },
-                    placeholder = { Text(text = "ГГГГ-ММ-ДД") },
+                    placeholder = { Text(text = "ДД-ММ-ГГГГ") },
                     isError = errorText != null,
                     supportingText = { if (errorText != null) Text(text = errorText!!) },
                     singleLine = true,
@@ -530,17 +559,9 @@ private fun MileageTab(
     records: List<MileageRecord>,
     onRecordEdit: (MileageRecord) -> Unit,
     showAdd: () -> Unit,
-    addError: String?,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        addError?.let { message ->
-            Text(
-                text = message,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-            )
-        }
         MileageList(
             car = car,
             records = records,
@@ -608,7 +629,7 @@ private fun ServiceTab(
                     Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
                         Text(text = record.title, fontSize = 16.sp)
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = record.performedOn, fontSize = 14.sp)
+                        Text(text = formatIsoDate(record.performedOn), fontSize = 14.sp)
                         Text(
                             text = String.format(java.util.Locale.US, "Пробег: %,d км", record.mileage),
                             fontSize = 14.sp
@@ -636,7 +657,7 @@ private fun ServiceDialog(
     onDelete: (() -> Unit)? = null
 ) {
     var title by remember { mutableStateOf(existing?.title ?: "") }
-    var dateText by remember { mutableStateOf(existing?.performedOn ?: "") }
+    var dateText by remember { mutableStateOf(existing?.performedOn?.let { formatIsoDate(it) } ?: "") }
     var mileageText by remember { mutableStateOf(existing?.mileage?.toString() ?: currentMileage.toString()) }
     var costText by remember { mutableStateOf(existing?.costMinor?.let { String.format(java.util.Locale.US, "%.2f", it / 100.0) } ?: "") }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -644,7 +665,7 @@ private fun ServiceDialog(
     fun submit() {
         when {
             title.isBlank() -> errorText = "Введите название работ"
-            !isValidDate(dateText) -> errorText = "Введите существующую дату"
+            toIsoDate(dateText) == null -> errorText = "Введите существующую дату"
             mileageText.toIntOrNull() == null || mileageText.toInt() < 0 -> errorText = "Пробег должен быть неотрицательным числом"
             else -> {
                 val costMinor = if (costText.isBlank()) null else {
@@ -656,7 +677,7 @@ private fun ServiceDialog(
                     }
                     (value * 100).toLong()
                 }
-                onSave(title.trim(), dateText, mileageText.toInt(), costMinor)
+                onSave(title.trim(), toIsoDate(dateText)!!, mileageText.toInt(), costMinor)
             }
         }
     }
@@ -682,7 +703,7 @@ private fun ServiceDialog(
                         dateText = formatted
                     },
                     label = { Text(text = "Дата работ") },
-                    placeholder = { Text(text = "ГГГГ-ММ-ДД") },
+                    placeholder = { Text(text = "ДД-ММ-ГГГГ") },
                     isError = errorText != null,
                     supportingText = { if (errorText != null) Text(text = errorText!!) },
                     singleLine = true,
@@ -776,7 +797,7 @@ private fun ExpensesTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(text = expense.description ?: "Расход", fontSize = 16.sp)
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = expense.spentOn, fontSize = 14.sp)
+                            Text(text = formatIsoDate(expense.spentOn), fontSize = 14.sp)
                         }
                         Text(
                             text = String.format(java.util.Locale.US, "%,.2f Р", expense.amountMinor / 100.0),
