@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,18 +21,32 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
@@ -52,11 +67,17 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.autolog.app.R
 import com.autolog.app.ui.components.EmptyState
+import com.autolog.app.ui.theme.ErrorRed
+import com.autolog.app.ui.theme.StatusAmber
+import com.autolog.app.ui.theme.StatusGreen
 import com.autolog.app.data.SupabaseCarRepository
 import com.autolog.app.domain.Car
 import com.autolog.app.domain.MileageRecord
@@ -72,6 +93,7 @@ fun HistoryScreen(
     val viewModel: HistoryViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
     val addError by viewModel.addError.collectAsState()
+    val parts by viewModel.parts.collectAsState()
     val mileageSaved by viewModel.mileageSaved.collectAsState()
     val showAddDialog = remember { mutableStateOf(false) }
     val editingRecord = remember { mutableStateOf<MileageRecord?>(null) }
@@ -103,8 +125,8 @@ fun HistoryScreen(
                     currentMileage = content.car.currentMileage,
                     existing = null,
                     onDismiss = { showServiceDialog.value = false },
-                    onSave = { title, date, mileage, costMinor ->
-                        viewModel.addService(content.car.id, title, date, mileage, costMinor)
+                    onSave = { title, date, mileage, costMinor, trackPart ->
+                        viewModel.addService(content.car.id, title, date, mileage, costMinor, trackPart)
                         showServiceDialog.value = false
                     }
                 )
@@ -119,8 +141,8 @@ fun HistoryScreen(
                 currentMileage = content.car.currentMileage,
                 existing = svc,
                 onDismiss = { editingService.value = null },
-                onSave = { title, date, mileage, costMinor ->
-                    viewModel.updateService(svc, content.car.id, title, date, mileage, costMinor)
+                onSave = { title, date, mileage, costMinor, trackPart ->
+                    viewModel.updateService(svc, content.car.id, title, date, mileage, costMinor, trackPart)
                     editingService.value = null
                 },
                 onDelete = {
@@ -136,7 +158,7 @@ fun HistoryScreen(
             AlertDialog(
                 onDismissRequest = { expenseToDelete.value = null },
                 title = { Text(text = "Удалить расход") },
-                text = { Text(text = "Удалить расход на ${String.format(java.util.Locale.US, "%,.2f Р", expense.amountMinor / 100.0)}?") },
+                text = { Text(text = "Удалить расход на ${formatMoney(expense.amountMinor)}?") },
                 confirmButton = {
                     DangerButton(text = "Удалить", onClick = {
                         viewModel.deleteExpense(expense.id, content.car.id)
@@ -173,7 +195,7 @@ fun HistoryScreen(
         }
     }
 
-    val tabNames = listOf("Пробег", "Работы", "Расходы")
+    val tabNames = listOf("Пробег", "Работы", "Расходы", "Запчасти")
     var selectedTab by remember { mutableStateOf(0) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = 0) { tabNames.size }
@@ -252,8 +274,45 @@ fun HistoryScreen(
                                 onClick = {
                                     scope.launch { pagerState.animateScrollToPage(index) }
                                 },
-                                text = { Text(text = name) }
+                                text = {
+                                    Text(
+                                        text = name,
+                                        maxLines = 1,
+                                        fontSize = 13.sp
+                                    )
+                                }
                             )
+                        }
+                    }
+                    val urgentParts = parts.filter {
+                        state.car.currentMileage - it.lastChangedMileage >= it.intervalKm
+                    }
+                    if (urgentParts.isNotEmpty()) {
+                        Card(
+                            onClick = { scope.launch { pagerState.animateScrollToPage(3) } },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer
+                            )
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                WrenchClashIcon(tint = MaterialTheme.colorScheme.onErrorContainer)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Пора заменить: " + urgentParts.joinToString(", ") { it.name },
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    fontSize = 13.sp
+                                )
+                            }
                         }
                     }
                     HorizontalPager(
@@ -278,6 +337,7 @@ fun HistoryScreen(
                                 addError = addError,
                                 onExpenseClick = { expense -> expenseToDelete.value = expense }
                             )
+                            3 -> PartsTab(car = state.car, parts = parts)
                         }
                     }
                 }
@@ -320,7 +380,7 @@ private fun MileageList(
             Text(text = "${car.brand} ${car.model}", fontSize = 18.sp)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = String.format(java.util.Locale.US, "Текущий пробег: %,d км", car.currentMileage),
+                text = "Текущий пробег: ${formatSpaces(car.currentMileage.toLong())} км",
                 fontSize = 14.sp
             )
         }
@@ -335,7 +395,7 @@ private fun MileageList(
                 ) {
                     Text(text = formatIsoDate(record.recordedOn), fontSize = 14.sp)
                     Text(
-                        text = String.format(java.util.Locale.US, "%,d км", record.mileage),
+                        text = "${formatSpaces(record.mileage.toLong())} км",
                         fontSize = 14.sp
                     )
                 }
@@ -376,16 +436,14 @@ private fun AddMileageDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = String.format(java.util.Locale.US, "Текущий пробег: %,d км", car.currentMileage),
+                    text = "Текущий пробег: ${formatSpaces(car.currentMileage.toLong())} км",
                     fontSize = 14.sp
                 )
-                OutlinedTextField(
+                GroupedIntegerField(
                     value = mileageText,
-                    onValueChange = { mileageText = it.filter { ch -> ch.isDigit() } },
+                    onValueChange = { mileageText = it },
                     label = { Text(text = "Пробег, км") },
                     isError = errorText != null,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -443,7 +501,8 @@ private fun toIsoDate(value: String): String? {
     return runCatching {
         java.time.LocalDate.parse(
             value,
-            java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")
+            java.time.format.DateTimeFormatter.ofPattern("dd-MM-uuuu")
+                .withResolverStyle(java.time.format.ResolverStyle.STRICT)
         ).toString()
     }.getOrNull()
 }
@@ -497,13 +556,11 @@ private fun EditMileageDialog(
         title = { Text(text = "Изменить показание") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                GroupedIntegerField(
                     value = mileageText,
-                    onValueChange = { mileageText = it.filter { ch -> ch.isDigit() } },
+                    onValueChange = { mileageText = it },
                     label = { Text(text = "Пробег, км") },
                     isError = errorText != null,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -631,12 +688,12 @@ private fun ServiceTab(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(text = formatIsoDate(record.performedOn), fontSize = 14.sp)
                         Text(
-                            text = String.format(java.util.Locale.US, "Пробег: %,d км", record.mileage),
+                            text = "Пробег: ${formatSpaces(record.mileage.toLong())} км",
                             fontSize = 14.sp
                         )
                         record.costMinor?.let { cost ->
                             Text(
-                                text = String.format(java.util.Locale.US, "Стоимость: %,.2f Р", cost / 100.0),
+                                text = "Стоимость: ${formatMoney(cost)}",
                                 fontSize = 14.sp
                             )
                         }
@@ -648,18 +705,226 @@ private fun ServiceTab(
 }
 
 @Composable
+private fun PartsTab(car: Car, parts: List<PartItem>, modifier: Modifier = Modifier) {
+    if (parts.isEmpty()) {
+        Column(
+            modifier = modifier.fillMaxSize().padding(24.dp).padding(bottom = 100.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            EmptyState(
+                title = "Пока не отслеживаем запчасти",
+                subtitle = "Здесь появится износ и напоминания о замене",
+                animationRes = R.raw.empty_parts,
+                animationOffsetY = (-28).dp
+            )
+        }
+        return
+    }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(parts) { part ->
+            PartCard(part = part, currentMileage = car.currentMileage)
+        }
+        item {
+            Text(
+                text = "Сроки замены рассчитаны по усреднённым интервалам. Ориентируйтесь на регламент производителя вашей машины.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PartCard(part: PartItem, currentMileage: Int) {
+    val used = (currentMileage - part.lastChangedMileage).coerceAtLeast(0)
+    val remaining = part.intervalKm - used
+    val fraction = (used.toFloat() / part.intervalKm).coerceIn(0f, 1f)
+    val statusColor = when {
+        remaining <= part.intervalKm * 0.2 -> ErrorRed
+        remaining <= part.intervalKm * 0.5 -> StatusAmber
+        else -> StatusGreen
+    }
+    val statusText = when {
+        remaining <= 0 -> "Пора заменить"
+        remaining <= part.intervalKm * 0.2 -> "Скоро замена"
+        else -> "В порядке"
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
+            Row {
+                Text(text = part.name, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(text = statusText, color = statusColor, fontSize = 14.sp)
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "Замена: " + formatIsoDate(part.lastChangedOn) + " · " +
+                    "${formatSpaces(part.lastChangedMileage.toLong())} км",
+                fontSize = 14.sp
+            )
+            Text(
+                text = if (remaining > 0)
+                    "Осталось ~${formatSpaces(remaining.toLong())} км"
+                else
+                    "Перерасход на ${formatSpaces((-remaining).toLong())} км",
+                fontSize = 14.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            LinearProgressIndicator(
+                progress = { fraction },
+                color = statusColor,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+            )
+        }
+    }
+}
+
+private fun formatGrouped(digits: String): String =
+    digits.reversed().chunked(3).joinToString(" ").reversed()
+
+private fun formatSpaces(value: Long): String = formatGrouped(value.toString())
+
+private fun formatMoney(minor: Long): String =
+    formatSpaces(minor / 100) + "," + (minor % 100).toString().padStart(2, '0') + " Р"
+
+private fun formatCostDisplay(raw: String): String {
+    val separatorIndex = raw.indexOf('.')
+    return if (separatorIndex >= 0)
+        formatGrouped(raw.take(separatorIndex)) + "," + raw.drop(separatorIndex + 1)
+    else
+        formatGrouped(raw)
+}
+
+@Composable
+private fun WrenchClashIcon(tint: Color, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "wrenchClash")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 26f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wrenchAngle"
+    )
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Filled.Build,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier
+                .size(18.dp)
+                .rotate(-angle)
+        )
+        Spacer(modifier = Modifier.width(2.dp))
+        Icon(
+            imageVector = Icons.Filled.Build,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier
+                .size(18.dp)
+                .rotate(angle)
+        )
+    }
+}
+
+@Composable
+private fun GroupedIntegerField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: @Composable () -> Unit,
+    isError: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val display = formatGrouped(value)
+    OutlinedTextField(
+        value = androidx.compose.ui.text.input.TextFieldValue(
+            text = display,
+            selection = androidx.compose.ui.text.TextRange(display.length)
+        ),
+        onValueChange = { tfv -> onValueChange(tfv.text.filter { it.isDigit() }) },
+        label = label,
+        isError = isError,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun CostField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: @Composable () -> Unit,
+    isError: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val display = formatCostDisplay(value)
+    OutlinedTextField(
+        value = androidx.compose.ui.text.input.TextFieldValue(
+            text = display,
+            selection = androidx.compose.ui.text.TextRange(display.length)
+        ),
+        onValueChange = { tfv ->
+            val cleaned = tfv.text.filter { it.isDigit() || it == '.' || it == ',' }
+            val separatorIndex = cleaned.indexOfFirst { it == '.' || it == ',' }
+            onValueChange(
+                if (separatorIndex >= 0)
+                    cleaned.take(separatorIndex).filter { it.isDigit() } + "." +
+                        cleaned.drop(separatorIndex + 1).filter { it.isDigit() }.take(2)
+                else
+                    cleaned.filter { it.isDigit() }
+            )
+        },
+        label = label,
+        isError = isError,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier
+    )
+}
+
+private val partCatalog = listOf(
+    "Моторное масло",
+    "Масляный фильтр",
+    "Воздушный фильтр ДВС",
+    "Салонный фильтр",
+    "Передние тормозные колодки",
+    "Задние тормозные колодки",
+    "Тормозные диски",
+    "Свечи зажигания"
+)
+
+@Composable
 private fun ServiceDialog(
     carId: String,
     currentMileage: Int,
     existing: ServiceRecord?,
     onDismiss: () -> Unit,
-    onSave: (String, String, Int, Long?) -> Unit,
+    onSave: (String, String, Int, Long?, Boolean) -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var dateText by remember { mutableStateOf(existing?.performedOn?.let { formatIsoDate(it) } ?: "") }
     var mileageText by remember { mutableStateOf(existing?.mileage?.toString() ?: currentMileage.toString()) }
     var costText by remember { mutableStateOf(existing?.costMinor?.let { String.format(java.util.Locale.US, "%.2f", it / 100.0) } ?: "") }
+    var trackPart by remember { mutableStateOf(false) }
+    var showSuggestions by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     fun submit() {
@@ -677,7 +942,7 @@ private fun ServiceDialog(
                     }
                     (value * 100).toLong()
                 }
-                onSave(title.trim(), toIsoDate(dateText)!!, mileageText.toInt(), costMinor)
+                onSave(title.trim(), toIsoDate(dateText)!!, mileageText.toInt(), costMinor, trackPart)
             }
         }
     }
@@ -687,14 +952,50 @@ private fun ServiceDialog(
         title = { Text(text = if (existing == null) "Новая работа" else "Изменить работу") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(text = "Какие работы выполнены") },
-                    isError = errorText != null,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Box {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = {
+                            title = it
+                            showSuggestions = true
+                        },
+                        label = { Text(text = "Какие работы выполнены") },
+                        isError = errorText != null,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    val suggestions = partCatalog.filter {
+                        it.contains(title.trim(), ignoreCase = true) && !it.equals(title.trim(), ignoreCase = true)
+                    }
+                    if (showSuggestions && title.isNotBlank() && suggestions.isNotEmpty()) {
+                        DropdownMenu(
+                            expanded = true,
+                            onDismissRequest = { showSuggestions = false },
+                            properties = PopupProperties(focusable = false),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            suggestions.forEach { suggestion ->
+                                DropdownMenuItem(
+                                    text = { Text(text = suggestion) },
+                                    onClick = {
+                                        title = suggestion
+                                        trackPart = true
+                                        showSuggestions = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = trackPart,
+                        onCheckedChange = { trackPart = it }
+                    )
+                    Text(text = "Отслеживать запчасть", fontSize = 14.sp)
+                }
                 OutlinedTextField(
                     value = androidx.compose.ui.text.input.TextFieldValue(text = dateText, selection = androidx.compose.ui.text.TextRange(dateText.length)),
                     onValueChange = { tfv ->
@@ -710,22 +1011,18 @@ private fun ServiceDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                GroupedIntegerField(
                     value = mileageText,
-                    onValueChange = { mileageText = it.filter { ch -> ch.isDigit() } },
+                    onValueChange = { mileageText = it },
                     label = { Text(text = "Пробег на момент работ, км") },
                     isError = errorText != null,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                CostField(
                     value = costText,
-                    onValueChange = { input -> costText = input.filter { it.isDigit() || it == '.' || it == ',' } },
+                    onValueChange = { costText = it },
                     label = { Text(text = "Стоимость, ₽ (необязательно)") },
                     isError = errorText != null,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -800,7 +1097,7 @@ private fun ExpensesTab(
                             Text(text = formatIsoDate(expense.spentOn), fontSize = 14.sp)
                         }
                         Text(
-                            text = String.format(java.util.Locale.US, "%,.2f Р", expense.amountMinor / 100.0),
+                            text = formatMoney(expense.amountMinor),
                             fontSize = 14.sp
                         )
                     }
