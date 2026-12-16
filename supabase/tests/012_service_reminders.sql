@@ -33,7 +33,11 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select is((select count(*) from service_reminder_presets), 11::bigint, 'Eleven starting points');
 select is((select count(*) from service_reminder_presets where action='inspect'), 4::bigint, 'Inspection differs from replacement');
-select throws_ok($$update service_reminder_presets set interval_km=42$$, '42501', null, 'Catalog is read-only');
+-- A VALUES view rejects UPDATE during query rewriting, before checking grants.
+select throws_ok($$update service_reminder_presets set interval_km=42$$, '55000', null, 'Catalog is not updatable');
+select ok(not has_any_column_privilege(current_user, 'public.service_reminder_presets', 'INSERT, UPDATE')
+          and not has_table_privilege(current_user, 'public.service_reminder_presets', 'DELETE'),
+          'Authenticated users have no write grants on the catalog');
 select is((select count(*) from service_reminder_status), 0::bigint, 'History alone never creates an alert');
 
 insert into service_reminders(id, car_id, service_record_id, preset_code, title, time_zone) values
