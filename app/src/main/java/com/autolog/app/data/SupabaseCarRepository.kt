@@ -1,6 +1,7 @@
 package com.autolog.app.data
 
 import com.autolog.app.domain.Car
+import com.autolog.app.domain.CarPhotoInfo
 import com.autolog.app.domain.CarRepository
 import com.autolog.app.domain.Document
 import com.autolog.app.domain.Expense
@@ -83,6 +84,12 @@ data class DocumentDto(
 )
 
 @Serializable
+data class CarPhotoDto(
+    val car_id: String,
+    val updated_at: String
+)
+
+@Serializable
 data class VinDecodedDto(
     val vin: String,
     val brand: String,
@@ -93,7 +100,7 @@ data class VinDecodedDto(
 @Serializable
 data class CreateCarResponseDto(
     val car: CarDto,
-    val initial_mileage_record: String? = null
+    val initial_mileage_record: kotlinx.serialization.json.JsonElement? = null
 )
 
 @Serializable
@@ -109,7 +116,7 @@ data class MileageAddResponseDto(
 
 @Serializable
 data class BeginUploadDto(
-    val bucket_name: String,
+    val bucket: String,
     val storage_path: String
 )
 
@@ -206,12 +213,14 @@ class SupabaseCarRepository : CarRepository {
             put("size_bytes", sizeBytes)
         }
         val result = SupabaseProvider.client.postgrest.rpc("begin_document_upload", params)
-            .decodeSingle<BeginUploadDto>()
-        result.bucket_name to result.storage_path
+            .decodeAs<BeginUploadDto>()
+        result.bucket to result.storage_path
     }
 
-    override suspend fun uploadDocument(storagePath: String, bytes: ByteArray): Unit = withContext(Dispatchers.IO) {
-        SupabaseProvider.client.storage.from("car-documents").upload(storagePath, bytes)
+    override suspend fun uploadDocument(bucket: String, storagePath: String, bytes: ByteArray): Unit = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.storage.from(bucket).upload(storagePath, bytes) {
+            contentType = io.ktor.http.ContentType.Application.Pdf
+        }
     }
 
     override suspend fun completeDocumentUpload(documentId: String): Unit = withContext(Dispatchers.IO) {
@@ -240,6 +249,48 @@ class SupabaseCarRepository : CarRepository {
             headers = Headers.build { append(HttpHeaders.ContentType, "application/json") }
         )
         response.bodyAsBytes()
+    }
+
+    override suspend fun listCarsWithPhotos(): List<CarPhotoInfo> = withContext(Dispatchers.IO) {
+        val body = buildJsonObject { put("action", "list") }
+        val response = SupabaseProvider.client.functions.invoke(
+            function = "car-photo",
+            body = body,
+            headers = Headers.build { append(HttpHeaders.ContentType, "application/json") }
+        )
+        parseEdgeResponse<List<CarPhotoDto>>(response).map { CarPhotoInfo(it.car_id, it.updated_at) }
+    }
+
+    override suspend fun downloadCarPhoto(carId: String): ByteArray? = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("action", "download")
+            put("car_id", carId)
+        }
+        try {
+            val response = SupabaseProvider.client.functions.invoke(
+                function = "car-photo",
+                body = body,
+                headers = Headers.build { append(HttpHeaders.ContentType, "application/json") }
+            )
+            response.bodyAsBytes()
+        } catch (e: RestException) {
+            if (e.response.status.value == 404) null else throw e
+        }
+    }
+
+    override suspend fun uploadCarPhoto(carId: String, bytes: ByteArray): Unit = withContext(Dispatchers.IO) {
+        val userId = SupabaseProvider.client.auth.currentUserOrNull()?.id
+            ?: throw IllegalStateException("Нет активной сессии")
+        SupabaseProvider.client.storage.from("car-photos").upload("$userId/$carId/cover.jpg", bytes) {
+            upsert = true
+            contentType = io.ktor.http.ContentType.Image.JPEG
+        }
+    }
+
+    override suspend fun deleteCarPhoto(carId: String): Unit = withContext(Dispatchers.IO) {
+        val userId = SupabaseProvider.client.auth.currentUserOrNull()?.id
+            ?: throw IllegalStateException("Нет активной сессии")
+        SupabaseProvider.client.storage.from("car-photos").delete(listOf("$userId/$carId/cover.jpg"))
     }
 
     override suspend fun getServiceRecords(carId: String): List<ServiceRecord> = withContext(Dispatchers.IO) {

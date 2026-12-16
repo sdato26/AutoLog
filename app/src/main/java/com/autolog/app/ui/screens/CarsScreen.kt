@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,10 +43,25 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material.icons.filled.DirectionsCar
+import com.autolog.app.ui.components.EmptyState
 import com.autolog.app.domain.Car
 import androidx.compose.runtime.setValue
 import java.util.Locale
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,6 +75,7 @@ fun CarsScreen(
     val viewModel: CarsViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
     val deleteError by viewModel.deleteError.collectAsState()
+    val photos by viewModel.photos.collectAsState()
     val carToDelete = remember { mutableStateOf<Car?>(null) }
 
     LaunchedEffect(Unit) {
@@ -88,11 +105,16 @@ fun CarsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "Мои авто") },
+                title = { Text(text = "Мои авто", color = MaterialTheme.colorScheme.primary) },
                 windowInsets = WindowInsets(0))
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAddCarClick) {
+            FloatingActionButton(
+                onClick = onAddCarClick,
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(bottom = 80.dp)
+            ) {
                 Icon(Icons.Filled.Add, contentDescription = "Добавить автомобиль")
             }
         }
@@ -117,12 +139,10 @@ fun CarsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
-                        text = "Пока нет автомобилей",
-                        fontSize = 20.sp
+                    EmptyState(
+                        title = "Пока нет автомобилей",
+                        subtitle = "Добавьте первую машину по VIN"
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "Добавьте первую машину по VIN")
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(onClick = onAddCarClick) {
                         Text(text = "Добавить автомобиль")
@@ -161,12 +181,15 @@ fun CarsScreen(
                     modifier = modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(state.cars) { car ->
                         CarCard(
                             car = car,
+                            photo = photos[car.id],
                             onClick = { onCarClick(car.id) },
                             onEditClick = { onEditCarClick(car.id) },
                             onOsagoClick = { onOsagoClick(car.id) },
@@ -183,6 +206,7 @@ fun CarsScreen(
 @Composable
 private fun CarCard(
     car: Car,
+    photo: com.autolog.app.ui.screens.CarPhotoData?,
     onClick: () -> Unit,
     onEditClick: () -> Unit,
     onOsagoClick: () -> Unit,
@@ -193,8 +217,38 @@ private fun CarCard(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp)
     ) {
-        Box(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (photo != null) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(photo.bitmap)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = "Фото автомобиля",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(76.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(76.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(16.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DirectionsCar,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "${car.brand} ${car.model}",
@@ -216,16 +270,92 @@ private fun CarCard(
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                var osagoBusy by remember { mutableStateOf(false) }
+                val osagoPicker = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    if (uri != null) {
+                        scope.launch {
+                            osagoBusy = true
+                            try {
+                                val repo = com.autolog.app.data.SupabaseCarRepository()
+                                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                if (bytes == null) return@launch
+                                val documentId = java.util.UUID.randomUUID().toString()
+                                val fileName = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                                    val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                                    if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
+                                } ?: "osago.pdf"
+                                val (bucket, path) = repo.beginDocumentUpload(
+                                    carId = car.id,
+                                    documentId = documentId,
+                                    name = "ОСАГО",
+                                    originalFilename = fileName,
+                                    sizeBytes = bytes.size.toLong()
+                                )
+                                repo.uploadDocument(bucket, path, bytes)
+                                repo.completeDocumentUpload(documentId)
+                                val doc = com.autolog.app.domain.Document(
+                                    id = documentId,
+                                    carId = car.id,
+                                    name = "ОСАГО",
+                                    originalFilename = fileName,
+                                    mimeType = "application/pdf",
+                                    sizeBytes = bytes.size.toLong(),
+                                    status = "ready"
+                                )
+                                openPdf(context, repo, doc)
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    ErrorMessages.friendly(e, "Не удалось загрузить документ"),
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            } finally {
+                                osagoBusy = false
+                            }
+                        }
+                    }
+                }
                 Card(
-                    onClick = onOsagoClick,
-                    modifier = Modifier.size(80.dp),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    onClick = {
+                        if (osagoBusy) return@Card
+                        scope.launch {
+                            osagoBusy = true
+                            try {
+                                val repo = com.autolog.app.data.SupabaseCarRepository()
+                                val docs = repo.getDocuments(car.id)
+                                if (docs.isEmpty()) {
+                                    osagoBusy = false
+                                    osagoPicker.launch(arrayOf("application/pdf"))
+                                } else {
+                                    openPdf(context, repo, docs.first())
+                                }
+                            } catch (e: Exception) {
+                                osagoBusy = false
+                                android.widget.Toast.makeText(
+                                    context,
+                                    ErrorMessages.friendly(e, "Не удалось открыть документ"),
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    },
+                    modifier = Modifier.offset(x = (-6).dp).size(68.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = androidx.compose.material3.CardDefaults.cardColors(
                         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer
-                    )
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Text(text = "ОСАГО", fontSize = 14.sp)
+                        if (osagoBusy) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        } else {
+                            Text(text = "ОСАГО", fontSize = 14.sp)
+                        }
                     }
                 }
             }
@@ -239,3 +369,36 @@ private fun CarCard(
     }
 }
 
+private fun openPdf(
+    context: android.content.Context,
+    repo: com.autolog.app.data.SupabaseCarRepository,
+    document: com.autolog.app.domain.Document
+) {
+    kotlinx.coroutines.MainScope().launch {
+        try {
+            val bytes = repo.downloadDocument(document.id)
+            val dir = java.io.File(context.cacheDir, "pdf")
+            dir.mkdirs()
+            val safeName = document.originalFilename.replace(Regex("[^A-Za-z0-9_.-]"), "_") + ".pdf"
+            val file = java.io.File(dir, safeName)
+            file.writeBytes(bytes)
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                context.packageName + ".fileprovider",
+                file
+            )
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/pdf")
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            if (e !is kotlinx.coroutines.CancellationException) {
+                android.widget.Toast.makeText(
+                    context,
+                    ErrorMessages.friendly(e, "Не удалось открыть документ"),
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+}

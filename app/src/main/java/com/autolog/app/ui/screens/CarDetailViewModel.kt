@@ -30,6 +30,12 @@ class CarDetailViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    private val _photoBytes = MutableStateFlow<ByteArray?>(null)
+    val photoBytes: StateFlow<ByteArray?> = _photoBytes.asStateFlow()
+
+    private val _photoBusy = MutableStateFlow(false)
+    val photoBusy: StateFlow<Boolean> = _photoBusy.asStateFlow()
+
     private var carId: String? = null
 
     fun load(carId: String?) {
@@ -43,9 +49,52 @@ class CarDetailViewModel(
             _uiState.value = try {
                 val car = repository.getCar(carId)
                 val documents = repository.getDocuments(carId)
+                loadPhoto(carId)
                 CarDetailUiState.Content(car, documents)
             } catch (e: Exception) {
                 CarDetailUiState.Error
+            }
+        }
+    }
+
+    private fun loadPhoto(id: String) {
+        viewModelScope.launch {
+            _photoBytes.value = try {
+                repository.downloadCarPhoto(id)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    fun uploadCarPhoto(bytes: ByteArray) {
+        val id = carId ?: return
+        _error.value = null
+        _photoBusy.value = true
+        viewModelScope.launch {
+            try {
+                repository.uploadCarPhoto(id, bytes)
+                loadPhoto(id)
+            } catch (e: Exception) {
+                _error.value = ErrorMessages.friendly(e, "Не удалось загрузить фото")
+            } finally {
+                _photoBusy.value = false
+            }
+        }
+    }
+
+    fun deleteCarPhoto() {
+        val id = carId ?: return
+        _error.value = null
+        _photoBusy.value = true
+        viewModelScope.launch {
+            try {
+                repository.deleteCarPhoto(id)
+                _photoBytes.value = null
+            } catch (e: Exception) {
+                _error.value = ErrorMessages.friendly(e, "Не удалось удалить фото")
+            } finally {
+                _photoBusy.value = false
             }
         }
     }
@@ -58,7 +107,7 @@ class CarDetailViewModel(
                 repository.updateLicensePlate(id, plate)
                 load(id)
             } catch (e: Exception) {
-                _error.value = "Не удалось сохранить госномер: ${e.message}"
+                _error.value = ErrorMessages.friendly(e, "Не удалось сохранить госномер")
             }
         }
     }
@@ -69,7 +118,7 @@ class CarDetailViewModel(
             try {
                 repository.deleteCar(carId)
             } catch (e: Exception) {
-                _error.value = "Не удалось удалить автомобиль: ${e.message}"
+                _error.value = ErrorMessages.friendly(e, "Не удалось удалить автомобиль")
             }
         }
     }
@@ -81,7 +130,19 @@ class CarDetailViewModel(
                 repository.deleteDocument(documentId)
                 carId?.let { load(it) }
             } catch (e: Exception) {
-                _error.value = "Не удалось удалить документ: ${e.message}"
+                _error.value = ErrorMessages.friendly(e, "Не удалось удалить документ")
+            }
+        }
+    }
+
+    fun openDocument(document: Document, onReady: (ByteArray) -> Unit) {
+        _error.value = null
+        viewModelScope.launch {
+            try {
+                val bytes = repository.downloadDocument(document.id)
+                onReady(bytes)
+            } catch (e: Exception) {
+                _error.value = ErrorMessages.friendly(e, "Не удалось открыть документ")
             }
         }
     }
@@ -98,11 +159,11 @@ class CarDetailViewModel(
                     originalFilename = originalFilename,
                     sizeBytes = bytes.size.toLong()
                 )
-                repository.uploadDocument(path, bytes)
+                repository.uploadDocument(bucket, path, bytes)
                 repository.completeDocumentUpload(documentId)
                 load(carId)
             } catch (e: Exception) {
-                _error.value = "Не удалось загрузить документ: ${e.message}"
+                _error.value = ErrorMessages.friendly(e, "Не удалось загрузить документ")
             }
         }
     }

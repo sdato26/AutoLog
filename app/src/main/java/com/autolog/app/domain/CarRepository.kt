@@ -1,5 +1,10 @@
 package com.autolog.app.domain
 
+data class CarPhotoInfo(
+    val carId: String,
+    val updatedAt: String
+)
+
 interface CarRepository {
     suspend fun getCars(): List<Car>
 
@@ -43,11 +48,19 @@ interface CarRepository {
 
     suspend fun beginDocumentUpload(carId: String, documentId: String, name: String, originalFilename: String, sizeBytes: Long): Pair<String, String>
 
-    suspend fun uploadDocument(storagePath: String, bytes: ByteArray)
+    suspend fun uploadDocument(bucket: String, storagePath: String, bytes: ByteArray)
 
     suspend fun completeDocumentUpload(documentId: String)
 
     suspend fun deleteDocument(documentId: String)
 
     suspend fun downloadDocument(documentId: String): ByteArray
+
+    suspend fun listCarsWithPhotos(): List<CarPhotoInfo>
+
+    suspend fun downloadCarPhoto(carId: String): ByteArray?
+
+    suspend fun uploadCarPhoto(carId: String, bytes: ByteArray)
+
+    suspend fun deleteCarPhoto(carId: String)
 }
