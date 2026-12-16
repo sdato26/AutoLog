@@ -51,9 +51,9 @@ jobs:
         run: npm run db:lint
       - name: Check constraints and access for two users and a guest
         run: npm run db:test
-      - name: Prepare the private PDF bucket
+      - name: Prepare private document and car photo buckets
         run: npx supabase seed buckets --network-id autolog-local
-      - name: Check mileage, journal, deletion, PDF and the full local garage scenario
+      - name: Check mileage, journal, deletion, PDFs, car photos and the full local garage scenario
         run: npm run test:acceptance
       - name: Stop local Supabase
         if: always()

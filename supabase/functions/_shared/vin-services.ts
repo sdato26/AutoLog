@@ -1,7 +1,12 @@
 import { ApiError, asObject } from "./http.ts";
-import { decodeLada } from "./lada.ts";
+import { decodeLocalVin } from "./local-vin.ts";
 import { authenticate, serverHeaders, supabaseRequest } from "./supabase.ts";
-import type { CarInput, DecodedVin, VinServices } from "./vin-handler.ts";
+import type {
+    CarInput,
+    DecodedVin,
+    ManualCarInput,
+    VinServices,
+} from "./vin-handler.ts";
 
 function optionalText(value: unknown): string | null {
     const text = typeof value === "string" ? value.trim() : "";
@@ -124,9 +129,39 @@ async function decodeProfile(
     };
 }
 
+export function creationRpc(
+    userId: string,
+    input: CarInput | ManualCarInput,
+    decoded: DecodedVin | null,
+) {
+    const common = {
+        p_user_id: userId,
+        p_id: input.id,
+        p_vin: input.vin,
+        p_license_plate: input.license_plate,
+        p_initial_mileage: input.initial_mileage,
+        p_recorded_on: input.recorded_on,
+    };
+    if ("mode" in input) {
+        return {
+            name: "create_manual_car",
+            args: {
+                ...common,
+                p_brand: input.brand,
+                p_model: input.model,
+                p_year: input.year,
+            },
+        };
+    }
+    return {
+        name: "create_car_from_vin",
+        args: { ...common, p_decoded: decoded },
+    };
+}
+
 async function save(
     userId: string,
-    input: CarInput,
+    input: CarInput | ManualCarInput,
     decoded: DecodedVin | null,
 ): Promise<object | null> {
     const unavailable = new ApiError(
@@ -135,18 +170,11 @@ async function save(
         "База данных недоступна.",
         true,
     );
-    const response = await supabaseRequest("/rest/v1/rpc/create_car_from_vin", {
+    const rpc = creationRpc(userId, input, decoded);
+    const response = await supabaseRequest("/rest/v1/rpc/" + rpc.name, {
         method: "POST",
         headers: serverHeaders(),
-        body: JSON.stringify({
-            p_user_id: userId,
-            p_id: input.id,
-            p_vin: input.vin,
-            p_license_plate: input.license_plate,
-            p_initial_mileage: input.initial_mileage,
-            p_recorded_on: input.recorded_on,
-            p_decoded: decoded,
-        }),
+        body: JSON.stringify(rpc.args),
     }, unavailable);
     const data: unknown = await response.json().catch(() => {
         throw unavailable;
@@ -218,8 +246,8 @@ export async function decodeVehicle(
     fetcher: typeof fetch = fetch,
     now: () => number = Date.now,
 ): Promise<DecodedVin> {
-    const lada = decodeLada(vin);
-    if (lada) return lada;
+    const local = decodeLocalVin(vin);
+    if (local) return local;
     try {
         return await decodeVpic(vin, fetcher);
     } catch (error) {

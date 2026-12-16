@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID, randomBytes } from "node:crypto";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 
 export function requestFor(origin) {
     return async function request(method, path, headers, body, expected = [200]) {
@@ -17,12 +19,31 @@ export function requestFor(origin) {
             const code = problem?.error?.code ?? problem?.code ?? problem?.error_code;
             throw new Error(method + " " + path + " returned " + response.status + (code ? " (" + code + ")" : ""));
         }
-        if (response.headers.get("content-type")?.split(";")[0] === "application/pdf") {
+        if (["application/pdf", "image/jpeg"].includes(response.headers.get("content-type")?.split(";")[0])) {
             return Buffer.from(await response.arrayBuffer());
         }
         const text = await response.text();
         return text && response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text;
     };
+}
+
+// Keep the HTTP body open until deletion has completed, then deliver the remaining bytes.
+export async function finishUploadAfterDelete(url, auth, erase, contentType = "application/pdf") {
+    const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+    const req = send(url, { method: "POST", headers: { ...auth, "Content-Type": contentType, "Content-Length": 131072 } });
+    req.setTimeout(30000, () => req.destroy(new Error("Test upload timed out")));
+    const response = new Promise((resolve, reject) => {
+        req.on("response", res => { res.resume(); resolve(res.statusCode); });
+        req.on("error", reject);
+    });
+    response.catch(() => {}); // A server may reject the stream before the second write.
+    try {
+        await new Promise((resolve, reject) => req.write(Buffer.alloc(65536), error => error ? reject(error) : resolve()));
+        await erase();
+        req.end(Buffer.alloc(65536));
+        const status = await response;
+        assert.ok(status >= 400, "An upload finishing after deletion must be rejected");
+    } finally { req.destroy(); }
 }
 
 // Exercise the real Auth, Edge, PostgREST and Storage APIs with disposable data.
