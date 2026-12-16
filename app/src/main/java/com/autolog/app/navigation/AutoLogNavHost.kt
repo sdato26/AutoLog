@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +32,9 @@ fun AutoLogNavHost() {
     Scaffold(
         bottomBar = {
             if (currentRoute != "login") {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.87f)
+                ) {
                     BottomNavItem.entries.forEach { item ->
                         NavigationBarItem(
                             selected = currentRoute == item.route,
@@ -55,7 +58,7 @@ fun AutoLogNavHost() {
         NavHost(
             navController = navController,
             startDestination = "login",
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
         ) {
             composable("login") {
                 LoginScreen(

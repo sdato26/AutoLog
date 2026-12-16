@@ -1,5 +1,7 @@
 package com.autolog.app.ui.screens
 
+import com.autolog.app.ui.components.DangerButton
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -7,13 +9,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
@@ -21,11 +26,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +71,8 @@ fun CarDetailScreen(
     val viewModel: CarDetailViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
     val error by viewModel.error.collectAsState()
+    val carPhoto by viewModel.photoBytes.collectAsState()
+    val photoBusy by viewModel.photoBusy.collectAsState()
     val showEditDialog = remember { mutableStateOf(false) }
     val showUploadDialog = remember { mutableStateOf(false) }
     val documentToDelete = remember { mutableStateOf<Document?>(null) }
@@ -85,6 +100,23 @@ fun CarDetailScreen(
         }
     }
 
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val bytes = com.autolog.app.data.ImageUtils.prepareJpegForUpload(context, uri)
+            if (bytes != null) {
+                viewModel.uploadCarPhoto(bytes)
+            } else {
+                android.widget.Toast.makeText(
+                    context,
+                    "Не удалось прочитать фото",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     LaunchedEffect(carId) {
         viewModel.load(carId)
     }
@@ -92,7 +124,7 @@ fun CarDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "Автомобиль") },
+                title = { Text(text = "Автомобиль", color = MaterialTheme.colorScheme.primary) },
                 windowInsets = WindowInsets(0)
             )
         }
@@ -135,6 +167,70 @@ fun CarDetailScreen(
                     ) {
                         item {
                             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                                Box(modifier = Modifier.fillMaxWidth().height(190.dp)) {
+                                    val photo = carPhoto
+                                    if (photo != null) {
+                                        AsyncImage(
+                                            model = ImageRequest.Builder(context)
+                                                .data(photo)
+                                                .crossfade(true)
+                                                .build(),
+                                            contentDescription = "Фото автомобиля",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.DirectionsCar,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(56.dp)
+                                            )
+                                        }
+                                    }
+                                    if (photoBusy) {
+                                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (photo != null && !photoBusy) {
+                                            IconButton(
+                                                onClick = { viewModel.deleteCarPhoto() },
+                                                modifier = Modifier
+                                                    .background(
+                                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                                        shape = CircleShape
+                                                    )
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Delete,
+                                                    contentDescription = "Удалить фото",
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                        Button(
+                                            onClick = { photoPicker.launch("image/*") },
+                                            enabled = !photoBusy
+                                        ) {
+                                            Text(text = if (photo == null) "Добавить фото" else "Заменить фото")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                                 Box(modifier = Modifier.padding(8.dp).fillMaxWidth()) {
                                     Column(modifier = Modifier.padding(top = 8.dp, start = 8.dp, end = 48.dp, bottom = 8.dp)) {
                                         Text(text = "${state.car.brand} ${state.car.model}", fontSize = 22.sp)
@@ -163,15 +259,41 @@ fun CarDetailScreen(
                             }
                         }
                         item {
-                            Text(text = "Документы", fontSize = 18.sp)
+                            Text(text = "Документы", fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
                         }
                         items(state.documents) { document ->
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                onClick = { documentToDelete.value = document }
+                                onClick = {
+                                    viewModel.openDocument(document) { bytes ->
+                                        try {
+                                            val dir = java.io.File(context.cacheDir, "pdf")
+                                            dir.mkdirs()
+                                            val safeName = document.name.replace(Regex("[^A-Za-z0-9_.-]"), "_") + ".pdf"
+                                            val file = java.io.File(dir, safeName)
+                                            file.writeBytes(bytes)
+                                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                context,
+                                                context.packageName + ".fileprovider",
+                                                file
+                                            )
+                                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                                                .setDataAndType(uri, "application/pdf")
+                                                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                "Нет приложения для PDF",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp).fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -184,6 +306,12 @@ fun CarDetailScreen(
                                         text = formatSize(document.sizeBytes),
                                         fontSize = 13.sp
                                     )
+                                    IconButton(onClick = { documentToDelete.value = document }) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Delete,
+                                            contentDescription = "Удалить"
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -217,13 +345,11 @@ fun CarDetailScreen(
                         title = { Text(text = "Удалить автомобиль") },
                         text = { Text(text = "Удалить ${state.car.brand} ${state.car.model}? Данные машины не восстановимы.") },
                         confirmButton = {
-                            TextButton(onClick = {
+                            DangerButton(text = "Удалить", onClick = {
                                 viewModel.deleteCar(state.car.id)
                                 showDeleteCarDialog.value = false
                                 onCarDeleted()
-                            }) {
-                                Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
-                            }
+                            })
                         },
                         dismissButton = {
                             TextButton(onClick = { showDeleteCarDialog.value = false }) {
@@ -238,12 +364,10 @@ fun CarDetailScreen(
                         title = { Text(text = "Удалить документ") },
                         text = { Text(text = "Удалить ${document.name}?") },
                         confirmButton = {
-                            TextButton(onClick = {
+                            DangerButton(text = "Удалить", onClick = {
                                 viewModel.deleteDocument(document.id)
                                 documentToDelete.value = null
-                            }) {
-                                Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
-                            }
+                            })
                         },
                         dismissButton = {
                             TextButton(onClick = { documentToDelete.value = null }) {
@@ -282,12 +406,7 @@ private fun EditCarDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                TextButton(onClick = onDeleteClick) {
-                    Text(
-                        text = "Удалить автомобиль",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+                DangerButton(text = "Удалить автомобиль", onClick = onDeleteClick)
             }
         },
         confirmButton = {

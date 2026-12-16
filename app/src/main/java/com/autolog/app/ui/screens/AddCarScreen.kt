@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,7 +47,7 @@ fun AddCarScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "Новый автомобиль") },
+                title = { Text(text = "Новый автомобиль", color = MaterialTheme.colorScheme.primary) },
                 navigationIcon = {
                     TextButton(onClick = onCancel) {
                         Text(text = "Отмена")
