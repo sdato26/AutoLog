@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,10 +26,13 @@ import com.autolog.app.R
 fun EmptyState(
     title: String,
     subtitle: String? = null,
-    modifier: Modifier = Modifier
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    animationRes: Int = R.raw.empty_garage
 ) {
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.empty_garage))
+        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(animationRes))
         val progress by animateLottieCompositionAsState(composition, iterations = LottieConstants.IterateForever)
         LottieAnimation(composition = composition, progress = { progress }, modifier = Modifier.size(170.dp))
         Spacer(modifier = Modifier.height(12.dp))
@@ -44,6 +49,12 @@ fun EmptyState(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+        }
+        if (actionLabel != null && onAction != null) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(onClick = onAction) {
+                Text(text = actionLabel)
+            }
         }
     }
 }

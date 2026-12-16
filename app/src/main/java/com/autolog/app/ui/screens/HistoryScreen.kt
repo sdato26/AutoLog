@@ -1,5 +1,7 @@
 package com.autolog.app.ui.screens
 
+import com.autolog.app.ui.components.DangerButton
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.autolog.app.R
 import com.autolog.app.ui.components.EmptyState
 import com.autolog.app.data.SupabaseCarRepository
 import com.autolog.app.domain.Car
@@ -133,12 +137,10 @@ fun HistoryScreen(
                 title = { Text(text = "Удалить расход") },
                 text = { Text(text = "Удалить расход на ${String.format(java.util.Locale.US, "%,.2f Р", expense.amountMinor / 100.0)}?") },
                 confirmButton = {
-                    TextButton(onClick = {
+                    DangerButton(text = "Удалить", onClick = {
                         viewModel.deleteExpense(expense.id, content.car.id)
                         expenseToDelete.value = null
-                    }) {
-                        Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
-                    }
+                    })
                 },
                 dismissButton = {
                     TextButton(onClick = { expenseToDelete.value = null }) {
@@ -180,13 +182,24 @@ fun HistoryScreen(
             )
         },
         floatingActionButton = {
-            if (uiState is HistoryUiState.Content && selectedTab != 2) {
-                FloatingActionButton(onClick = {
-                    when (selectedTab) {
-                        0 -> showAddDialog.value = true
-                        1 -> showServiceDialog.value = true
-                    }
-                }) {
+            val content = uiState as? HistoryUiState.Content
+            val showFab = when (selectedTab) {
+                0 -> content != null && content.records.isNotEmpty()
+                1 -> content != null && content.services.isNotEmpty()
+                else -> false
+            }
+            if (showFab) {
+                FloatingActionButton(
+                    onClick = {
+                        when (selectedTab) {
+                            0 -> showAddDialog.value = true
+                            1 -> showServiceDialog.value = true
+                        }
+                    },
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = 80.dp)
+                ) {
                     Text(text = "+", fontSize = 24.sp)
                 }
             }
@@ -272,17 +285,19 @@ private fun MileageList(
     car: Car,
     records: List<MileageRecord>,
     onRecordEdit: (MileageRecord) -> Unit,
+    showAdd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (records.isEmpty()) {
         Column(
-            modifier = modifier.fillMaxSize().padding(24.dp),
+            modifier = modifier.fillMaxSize().padding(24.dp).padding(bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             EmptyState(
                 title = "Пока нет записей пробега",
-                subtitle = "Добавьте первое показание одометра"
+                actionLabel = "Добавить пробег",
+                onAction = showAdd
             )
         }
         return
@@ -478,23 +493,22 @@ private fun EditMileageDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
-                TextButton(onClick = {
-                    deleting = true
-                    scope.launch {
-                        try {
-                            SupabaseCarRepository().deleteMileageRecord(record.id)
-                            onSaved()
-                        } catch (e: Exception) {
-                            deleting = false
-                            errorText = ErrorMessages.friendly(e, "Не удалось удалить запись")
+                                DangerButton(
+                    text = "Удалить запись",
+                    onClick = {
+                        deleting = true
+                        scope.launch {
+                            try {
+                                SupabaseCarRepository().deleteMileageRecord(record.id)
+                                onSaved()
+                            } catch (e: Exception) {
+                                deleting = false
+                                errorText = ErrorMessages.friendly(e, "Не удалось удалить запись")
+                            }
                         }
-                    }
-                }, enabled = !saving && !deleting) {
-                    Text(
-                        text = "Удалить запись",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+                    },
+                    enabled = !saving && !deleting
+                )
             }
         },
         confirmButton = {
@@ -531,6 +545,7 @@ private fun MileageTab(
             car = car,
             records = records,
             onRecordEdit = onRecordEdit,
+            showAdd = showAdd,
             modifier = Modifier.weight(1f)
         )
     }
@@ -565,13 +580,14 @@ private fun ServiceTab(
         }
         if (services.isEmpty()) {
             Column(
-                modifier = modifier.fillMaxSize().padding(24.dp),
+                modifier = modifier.fillMaxSize().padding(24.dp).padding(bottom = 100.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 EmptyState(
                     title = "Пока нет работ",
-                    subtitle = "Добавьте первую работу кнопкой +"
+                    actionLabel = "Добавить работу",
+                    onAction = showAdd
                 )
             }
             return
@@ -700,12 +716,7 @@ private fun ServiceDialog(
         },
         dismissButton = {
             if (onDelete != null) {
-                TextButton(onClick = onDelete) {
-                    Text(
-                        text = "Удалить",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+                DangerButton(text = "Удалить", onClick = onDelete)
             } else {
                 TextButton(onClick = onDismiss) {
                     Text(text = "Отмена")
@@ -732,13 +743,14 @@ private fun ExpensesTab(
         }
         if (expenses.isEmpty()) {
             Column(
-                modifier = modifier.fillMaxSize().padding(24.dp),
+                modifier = modifier.fillMaxSize().padding(24.dp).padding(bottom = 100.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 EmptyState(
                     title = "Пока нет расходов",
-                    subtitle = "Расходы появляются из работ со стоимостью"
+                    subtitle = "Расходы появляются из работ со стоимостью",
+                    animationRes = R.raw.empty_expenses
                 )
             }
             return
