@@ -1,5 +1,7 @@
 package com.autolog.app.ui.screens
 
+import com.autolog.app.ui.components.DangerButton
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,12 +90,10 @@ fun CarsScreen(
             title = { Text(text = "Удалить автомобиль") },
             text = { Text(text = "Удалить ${car.brand} ${car.model}? Данные машины не восстановимы.") },
             confirmButton = {
-                TextButton(onClick = {
+                DangerButton(text = "Удалить", onClick = {
                     viewModel.deleteCar(car.id)
                     carToDelete.value = null
-                }) {
-                    Text(text = "Удалить")
-                }
+                })
             },
             dismissButton = {
                 TextButton(onClick = { carToDelete.value = null }) {
@@ -135,7 +135,8 @@ fun CarsScreen(
                     modifier = modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .padding(24.dp),
+                        .padding(24.dp)
+                        .padding(bottom = 100.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -154,7 +155,8 @@ fun CarsScreen(
                     modifier = modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .padding(24.dp),
+                        .padding(24.dp)
+                        .padding(bottom = 100.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -343,7 +345,7 @@ private fun CarCard(
                             }
                         }
                     },
-                    modifier = Modifier.offset(x = (-6).dp).size(68.dp),
+                    modifier = Modifier.align(Alignment.Bottom).size(64.dp),
                     shape = RoundedCornerShape(18.dp),
                     colors = androidx.compose.material3.CardDefaults.cardColors(
                         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer

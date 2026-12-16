@@ -1,5 +1,7 @@
 package com.autolog.app.ui.screens
 
+import com.autolog.app.ui.components.DangerButton
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -343,13 +345,11 @@ fun CarDetailScreen(
                         title = { Text(text = "Удалить автомобиль") },
                         text = { Text(text = "Удалить ${state.car.brand} ${state.car.model}? Данные машины не восстановимы.") },
                         confirmButton = {
-                            TextButton(onClick = {
+                            DangerButton(text = "Удалить", onClick = {
                                 viewModel.deleteCar(state.car.id)
                                 showDeleteCarDialog.value = false
                                 onCarDeleted()
-                            }) {
-                                Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
-                            }
+                            })
                         },
                         dismissButton = {
                             TextButton(onClick = { showDeleteCarDialog.value = false }) {
@@ -364,12 +364,10 @@ fun CarDetailScreen(
                         title = { Text(text = "Удалить документ") },
                         text = { Text(text = "Удалить ${document.name}?") },
                         confirmButton = {
-                            TextButton(onClick = {
+                            DangerButton(text = "Удалить", onClick = {
                                 viewModel.deleteDocument(document.id)
                                 documentToDelete.value = null
-                            }) {
-                                Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
-                            }
+                            })
                         },
                         dismissButton = {
                             TextButton(onClick = { documentToDelete.value = null }) {
@@ -408,12 +406,7 @@ private fun EditCarDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                TextButton(onClick = onDeleteClick) {
-                    Text(
-                        text = "Удалить автомобиль",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+                DangerButton(text = "Удалить автомобиль", onClick = onDeleteClick)
             }
         },
         confirmButton = {
