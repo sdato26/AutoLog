@@ -2,6 +2,7 @@ package com.autolog.app.ui.screens
 
 import com.autolog.app.ui.components.DangerButton
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -222,11 +223,8 @@ private fun CarCard(
         Box(modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (photo != null) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(photo.bitmap)
-                            .crossfade(true)
-                            .build(),
+                    Image(
+                        bitmap = photo.bitmap,
                         contentDescription = "Фото автомобиля",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier

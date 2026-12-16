@@ -18,6 +18,16 @@ interface CarRepository {
         initialMileage: Int
     ): Car
 
+    suspend fun createCarManually(
+        brand: String,
+        model: String,
+        year: Int,
+        vin: String?,
+        licensePlate: String?,
+        initialMileage: Int,
+        recordedOn: String
+    ): Car
+
     suspend fun deleteCar(carId: String)
 
     suspend fun getMileageRecords(carId: String): List<MileageRecord>

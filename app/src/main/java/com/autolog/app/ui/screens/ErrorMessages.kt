@@ -13,6 +13,8 @@ object ErrorMessages {
                 "Пробег идёт по возрастанию вместе с датой. Проверьте, что дата и пробег записи не ломают этот порядок."
             key.contains("VIN_ALREADY_EXISTS") ->
                 "Машина с таким VIN уже есть в вашем гараже."
+            key.contains("VIN_INCOMPLETE") ->
+                "Сервис не смог надёжно определить машину по VIN. Заполните данные вручную."
             key.contains("42501") || key.contains("PERMISSION") || key.contains("ROW_LEVEL_SECURITY") ->
                 "Недостаточно прав для этого действия."
             key.contains("FILE_TOO_LARGE") || key.contains("413") ->

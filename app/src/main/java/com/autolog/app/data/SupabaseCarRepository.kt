@@ -29,7 +29,7 @@ import java.util.UUID
 @Serializable
 data class CarDto(
     val id: String,
-    val vin: String,
+    val vin: String?,
     val brand: String,
     val model: String,
     val year: Int,
@@ -158,6 +158,48 @@ class SupabaseCarRepository : CarRepository {
             licensePlate?.let { put("license_plate", it) }
             put("initial_mileage", initialMileage)
             put("recorded_on", java.time.LocalDate.now().toString())
+        }
+        val response = try {
+            SupabaseProvider.client.functions.invoke(
+                function = "create-car",
+                body = body,
+                headers = Headers.build {
+                    append(HttpHeaders.ContentType, "application/json")
+                }
+            )
+        } catch (e: RestException) {
+            if (e.message?.contains("VIN_ALREADY_EXISTS") == true) {
+                throw VinAlreadyExistsException()
+            }
+            throw e
+        }
+        val parsed = parseEdgeResponse<CreateCarResponseDto>(response)
+        parsed.car.toDomain()
+    }
+
+    override suspend fun createCarManually(
+        brand: String,
+        model: String,
+        year: Int,
+        vin: String?,
+        licensePlate: String?,
+        initialMileage: Int,
+        recordedOn: String
+    ): Car = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("mode", "manual")
+            put("id", UUID.randomUUID().toString())
+            put("brand", brand)
+            put("model", model)
+            put("year", year)
+            if (vin.isNullOrBlank()) {
+                put("vin", kotlinx.serialization.json.JsonNull)
+            } else {
+                put("vin", vin)
+            }
+            licensePlate?.let { put("license_plate", it) }
+            put("initial_mileage", initialMileage)
+            put("recorded_on", recordedOn)
         }
         val response = try {
             SupabaseProvider.client.functions.invoke(

@@ -237,7 +237,10 @@ fun CarDetailScreen(
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(text = "${state.car.year} год", fontSize = 14.sp)
                                         Spacer(modifier = Modifier.height(4.dp))
-                                        Text(text = "VIN: ${state.car.vin}", fontSize = 13.sp)
+                                        Text(
+                                            text = state.car.vin?.let { "VIN: $it" } ?: "VIN не указан",
+                                            fontSize = 13.sp
+                                        )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = state.car.licensePlate?.let { "Госномер: $it" } ?: "Госномер не указан",
