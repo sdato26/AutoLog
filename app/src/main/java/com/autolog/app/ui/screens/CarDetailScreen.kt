@@ -104,15 +104,14 @@ fun CarDetailScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            val bytes = com.autolog.app.data.ImageUtils.prepareJpegForUpload(context, uri)
-            if (bytes != null) {
+            runCatching {
+                com.autolog.app.data.ImageUtils.prepareJpegForUpload(context, uri)
+            }.onSuccess { bytes ->
                 viewModel.uploadCarPhoto(bytes)
-            } else {
-                android.widget.Toast.makeText(
-                    context,
-                    "Не удалось прочитать фото",
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
+            }.onFailure { e ->
+                val message = (e as? com.autolog.app.data.ImageUtils.ImageReadException)
+                    ?.userMessage ?: "Не удалось прочитать фото. Попробуйте другое фото"
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }

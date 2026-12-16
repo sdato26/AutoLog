@@ -10,20 +10,39 @@ import java.io.ByteArrayOutputStream
 
 object ImageUtils {
 
-    fun prepareJpegForUpload(context: Context, uri: Uri): ByteArray? = runCatching {
+    class ImageReadException(val userMessage: String) : Exception(userMessage)
+
+    fun prepareJpegForUpload(context: Context, uri: Uri): ByteArray = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use {
+        val boundsStream = context.contentResolver.openInputStream(uri)
+        if (boundsStream == null) {
+            throw ImageReadException(
+                "Это фото недоступно на устройстве. Сохраните его в память телефона и попробуйте снова"
+            )
+        }
+        boundsStream.use {
             BitmapFactory.decodeStream(it, null, bounds)
-        } ?: return null
+        }
 
         var sampleSize = 1
         while (bounds.outWidth / (sampleSize * 2) >= 1600 || bounds.outHeight / (sampleSize * 2) >= 1600) {
             sampleSize *= 2
         }
         val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        val source = context.contentResolver.openInputStream(uri)?.use {
+        val decodeStream = context.contentResolver.openInputStream(uri)
+        if (decodeStream == null) {
+            throw ImageReadException(
+                "Это фото недоступно на устройстве. Сохраните его в память телефона и попробуйте снова"
+            )
+        }
+        val source = decodeStream.use {
             BitmapFactory.decodeStream(it, null, options)
-        } ?: return null
+        }
+        if (source == null) {
+            throw ImageReadException(
+                "Формат этого фото не поддерживается. Выберите фото в JPEG или PNG"
+            )
+        }
 
         val orientation = context.contentResolver.openInputStream(uri)?.use { stream ->
             ExifInterface(stream).getAttributeInt(
@@ -61,5 +80,5 @@ object ImageUtils {
         val output = ByteArrayOutputStream()
         finalBitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)
         output.toByteArray()
-    }.getOrNull()
+    }.getOrThrow()
 }
