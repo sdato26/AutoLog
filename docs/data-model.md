@@ -1,6 +1,6 @@
 # Модель данных
 
-Пять таблиц, ограничения, индексы, grants и RLS определены в [первой миграции](../supabase/migrations/20261106010000_initial_schema.sql). Создание машины с первым показанием и запись следующих показаний реализованы в отдельных миграциях. Удаление автомобиля и очистка его файлов реализованы в [миграции удаления](../supabase/migrations/20261125120000_delete_car.sql) и Edge Function `delete-car`. Резервирование PDF, права Storage и переходы между состояниями описаны в [миграции документов](../supabase/migrations/20261125130000_car_documents.sql). [Создание машины](../supabase/migrations/20261109090000_create_car_from_vin.sql) · [Запись пробега](../supabase/migrations/20261109093000_add_mileage_record.sql)
+Пять исходных таблиц, ограничения, индексы, grants и RLS определены в [первой миграции](../supabase/migrations/20261106010000_initial_schema.sql). Создание машины с первым показанием и запись следующих показаний реализованы в отдельных миграциях. Удаление автомобиля и очистка его файлов реализованы в [миграции удаления](../supabase/migrations/20261125120000_delete_car.sql) и Edge Function `delete-car`. Резервирование PDF, права Storage и переходы между состояниями описаны в [миграции документов](../supabase/migrations/20261125130000_car_documents.sql). [Создание машины](../supabase/migrations/20261109090000_create_car_from_vin.sql) · [Запись пробега](../supabase/migrations/20261109093000_add_mileage_record.sql)
 
 Общие правила: идентификаторы — UUID; системные даты — `timestamptz` в UTC; пользовательские календарные даты — `date` в формате `YYYY-MM-DD`; пробег — целые километры; суммы — целые копейки, валюта MVP — RUB.
 
@@ -11,6 +11,8 @@ erDiagram
     AUTH_USERS ||--o{ CARS : owns
     CARS ||--|{ MILEAGE_RECORDS : has
     CARS ||--o{ SERVICE_RECORDS : has
+    CARS ||--o{ SERVICE_REMINDERS : has
+    SERVICE_RECORDS ||--o{ SERVICE_REMINDERS : starts
     CARS ||--o{ EXPENSES : has
     CARS ||--o{ DOCUMENTS : has
 ```
@@ -68,7 +70,26 @@ erDiagram
 | `currency` | `text` | `RUB` для первой версии |
 | `created_at`, `updated_at` | `timestamptz` | Серверные метки времени |
 
-Тип работы в первой версии задаётся названием; справочник расходников и регламентов не требуется. Запись не обновляет одометр автоматически и не создаёт дублирующий расход.
+Название работы остаётся свободным. Запись ТО не обновляет одометр машины, не дублирует расход и сама по себе не включает напоминания.
+
+## `service_reminders`
+
+[Миграция напоминаний](../supabase/migrations/20261216201500_service_reminders.sql) добавляет правило на каждую выбранную работу. Несколько правил могут начинаться с одной записи ТО.
+
+| Поле | Тип | Правило |
+| :--- | :--- | :--- |
+| `id`, `car_id` | `uuid` | Первичный ключ и активная машина владельца. После создания неизменяемы |
+| `service_record_id` | `uuid` | Вместе с `car_id` ссылается на `service_records(car_id, id)`. Удаление исходной записи ТО удаляет привязанные правила |
+| `preset_code`, `action` | `text` | Код шаблона или `null` для своей работы. Действие `replace` либо `inspect`. Оба поля задаются при создании |
+| `title` | `text` | От 1 до 160 символов. Уникально в пределах машины без учёта регистра |
+| `interval_km`, `interval_months` | `integer`, nullable | Хотя бы одно положительное число. Максимум 1200 месяцев |
+| `warn_before_km`, `warn_before_days` | `integer`, nullable | Автоматический порог при `null`, без раннего предупреждения при 0 |
+| `time_zone` | `text` | Зона календарного расчёта, по умолчанию `Europe/Moscow` |
+| `notifications_enabled` | `boolean` | По умолчанию `true`. Управляет показом системных уведомлений независимо от подсветки |
+| `last_notification_key` | `text`, nullable | Ключ последнего подтверждённого этапа. Клиент меняет его только через `ack_service_notification` |
+| `created_at`, `updated_at` | `timestamptz` | Серверные метки времени |
+
+Представление `service_reminder_presets` содержит начальные значения. Представление `service_reminder_status` читает одометр, пробег и дату последней выбранной работы при каждом запросе с правами вызывающего. Результаты расчёта не сохраняются в таблице. [Сроки, пороги и подтверждение показа](service-reminders.md)
 
 ## `expenses`
 
@@ -135,8 +156,11 @@ RPC `begin_document_upload` создаёт метаданные в статус�
 | `cars` | Чтение, изменение госномера, создание через `create-car` и удаление через `delete-car` | Доступа нет |
 | `mileage_records` | Чтение своих показаний, добавление через `add_mileage_record`, PATCH полей `mileage` и `recorded_on`, удаление записи при активной машине с сохранением хотя бы одного показания | Доступа нет |
 | `service_records`, `expenses` | CRUD своих записей при активном автомобиле; чтение при удалении | Доступа нет |
+| `service_reminders` | CRUD своих правил при активной машине. Подтверждение через `ack_service_notification` | Доступа нет |
+| `service_reminder_status` | Чтение статусов своих активных машин | Доступа нет |
+| `service_reminder_presets` | Чтение общих шаблонов | Другой авторизованный пользователь может читать. У гостя доступа нет |
 | `documents` | Чтение своих метаданных, резервирование через RPC, завершение и удаление через Edge Functions | Доступа нет |
 | Storage `car-documents` | Загрузка в зарезервированный путь. Чтение готового PDF через `download-document` | Не предоставляется |
 | Storage `car-photos` | Загрузка, замена и удаление обложки своей активной машины. Список и скачивание через `car-photo` | Доступа нет |
 
-Привилегии и политики проверяются тестами [таблиц](../supabase/tests/002_access.sql) и [обложек](../supabase/tests/010_car_photos.sql). Схема `private` не опубликована в Data API. Для блокировки строки `private.lock_car_photo` выполняется с правами владельца функции, с пустым `search_path` и явной проверкой `auth.uid()`. Вызов `get_car_photos` доступен только доверенной серверной роли `service_role`, которая обходит RLS.
+Привилегии и политики проверяются тестами [таблиц](../supabase/tests/002_access.sql), [обложек](../supabase/tests/010_car_photos.sql) и [напоминаний](../supabase/tests/012_service_reminders.sql). Схема `private` не опубликована в Data API. Для блокировки строки `private.lock_car_photo` выполняется с правами владельца функции, с пустым `search_path` и явной проверкой `auth.uid()`. Вызов `get_car_photos` доступен только доверенной серверной роли `service_role`, которая обходит RLS.
