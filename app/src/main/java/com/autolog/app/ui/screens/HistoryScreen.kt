@@ -72,6 +72,7 @@ fun HistoryScreen(
     val viewModel: HistoryViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
     val addError by viewModel.addError.collectAsState()
+    val mileageSaved by viewModel.mileageSaved.collectAsState()
     val showAddDialog = remember { mutableStateOf(false) }
     val editingRecord = remember { mutableStateOf<MileageRecord?>(null) }
     val showServiceDialog = remember { mutableStateOf(false) }
@@ -159,9 +160,16 @@ fun HistoryScreen(
                 onDismiss = { showAddDialog.value = false },
                 onConfirm = { mileage, date ->
                     viewModel.addMileage(carId = current.car.id, mileage = mileage, recordedOn = date)
-                    showAddDialog.value = false
-                }
+                },
+                serverError = addError
             )
+        }
+    }
+
+    LaunchedEffect(mileageSaved) {
+        if (mileageSaved) {
+            showAddDialog.value = false
+            viewModel.resetMileageSaved()
         }
     }
 
@@ -257,8 +265,7 @@ fun HistoryScreen(
                                 car = state.car,
                                 records = state.records,
                                 onRecordEdit = { record -> editingRecord.value = record },
-                                showAdd = { showAddDialog.value = true },
-                                addError = addError
+                                showAdd = { showAddDialog.value = true }
                             )
                             1 -> ServiceTab(
                                 services = state.services,
@@ -340,6 +347,7 @@ private fun MileageList(
 @Composable
 private fun AddMileageDialog(
     car: Car,
+    serverError: String?,
     onDismiss: () -> Unit,
     onConfirm: (Int, String) -> Unit
 ) {
@@ -391,7 +399,13 @@ private fun AddMileageDialog(
                     label = { Text(text = "Дата") },
                     placeholder = { Text(text = "ДД-ММ-ГГГГ") },
                     isError = errorText != null,
-                    supportingText = { if (errorText != null) Text(text = errorText!!) },
+                    supportingText = {
+                        if (errorText != null) {
+                            Text(text = errorText!!)
+                        } else if (serverError != null) {
+                            Text(text = serverError, color = MaterialTheme.colorScheme.error)
+                        }
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
@@ -545,17 +559,9 @@ private fun MileageTab(
     records: List<MileageRecord>,
     onRecordEdit: (MileageRecord) -> Unit,
     showAdd: () -> Unit,
-    addError: String?,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        addError?.let { message ->
-            Text(
-                text = message,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-            )
-        }
         MileageList(
             car = car,
             records = records,

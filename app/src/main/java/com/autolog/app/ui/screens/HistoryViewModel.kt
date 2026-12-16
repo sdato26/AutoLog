@@ -35,6 +35,13 @@ class HistoryViewModel(
     private val _addError = MutableStateFlow<String?>(null)
     val addError: StateFlow<String?> = _addError.asStateFlow()
 
+    private val _mileageSaved = MutableStateFlow(false)
+    val mileageSaved: StateFlow<Boolean> = _mileageSaved.asStateFlow()
+
+    fun resetMileageSaved() {
+        _mileageSaved.value = false
+    }
+
     fun load(carId: String?) {
         if (carId == null) {
             _uiState.value = HistoryUiState.NoCar
@@ -136,10 +143,12 @@ class HistoryViewModel(
 
     fun addMileage(carId: String, mileage: Int, recordedOn: String) {
         _addError.value = null
+        _mileageSaved.value = false
         viewModelScope.launch {
             try {
                 repository.addMileageRecord(carId, mileage, recordedOn)
                 load(carId)
+                _mileageSaved.value = true
             } catch (e: Exception) {
                 _addError.value = ErrorMessages.friendly(e, "Не удалось добавить пробег")
             }

@@ -471,7 +471,7 @@ class SupabaseCarRepository : CarRepository {
             put("recorded_on", recordedOn)
         }
         val result = SupabaseProvider.client.postgrest.rpc("add_mileage_record", params)
-            .decodeSingle<MileageAddResponseDto>()
+            .decodeAs<MileageAddResponseDto>()
         result.record.toDomain()
     }
 
