@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -29,12 +30,20 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    animationRes: Int = R.raw.empty_garage
+    animationRes: Int = R.raw.empty_garage,
+    animationSize: androidx.compose.ui.unit.Dp = 170.dp,
+    animationOffsetY: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(animationRes))
         val progress by animateLottieCompositionAsState(composition, iterations = LottieConstants.IterateForever)
-        LottieAnimation(composition = composition, progress = { progress }, modifier = Modifier.size(170.dp))
+        LottieAnimation(
+            composition = composition,
+            progress = { progress },
+            modifier = Modifier
+                .offset(y = animationOffsetY)
+                .size(animationSize)
+        )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = title,

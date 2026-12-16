@@ -25,6 +25,13 @@ sealed interface HistoryUiState {
     ) : HistoryUiState
 }
 
+data class PartItem(
+    val name: String,
+    val lastChangedOn: String,
+    val lastChangedMileage: Int,
+    val intervalKm: Int
+)
+
 class HistoryViewModel(
     private val repository: CarRepository = SupabaseCarRepository()
 ) : ViewModel() {
@@ -37,6 +44,47 @@ class HistoryViewModel(
 
     private val _mileageSaved = MutableStateFlow(false)
     val mileageSaved: StateFlow<Boolean> = _mileageSaved.asStateFlow()
+
+    private val _parts = MutableStateFlow(emptyList<PartItem>())
+    val parts: StateFlow<List<PartItem>> = _parts.asStateFlow()
+
+    private fun matchedPartName(title: String): String? {
+        val normalized = title.lowercase()
+        return when {
+            "салонн" in normalized -> "Салонный фильтр"
+            "маслян" in normalized -> "Масляный фильтр"
+            "масл" in normalized -> "Моторное масло"
+            "фильтр" in normalized -> "Воздушный фильтр ДВС"
+            "диск" in normalized -> "Тормозные диски"
+            "задн" in normalized && "колодк" in normalized -> "Задние тормозные колодки"
+            "колодк" in normalized -> "Передние тормозные колодки"
+            "свеч" in normalized -> "Свечи зажигания"
+            else -> null
+        }
+    }
+
+    private val defaultIntervals = mapOf(
+        "Моторное масло" to 10_000,
+        "Масляный фильтр" to 10_000,
+        "Воздушный фильтр ДВС" to 20_000,
+        "Салонный фильтр" to 15_000,
+        "Передние тормозные колодки" to 30_000,
+        "Задние тормозные колодки" to 40_000,
+        "Тормозные диски" to 60_000,
+        "Свечи зажигания" to 30_000
+    )
+
+    private fun addOrUpdateTrackedPart(name: String, performedOn: String, mileage: Int) {
+        val current = _parts.value
+        val existing = current.firstOrNull { it.name == name }
+        _parts.value = if (existing != null) {
+            current.map {
+                if (it.name == name) it.copy(lastChangedOn = performedOn, lastChangedMileage = mileage) else it
+            }
+        } else {
+            current + PartItem(name, performedOn, mileage, defaultIntervals[name] ?: 15_000)
+        }
+    }
 
     fun resetMileageSaved() {
         _mileageSaved.value = false
@@ -73,11 +121,14 @@ class HistoryViewModel(
         }
     }
 
-    fun addService(carId: String, title: String, performedOn: String, mileage: Int, costMinor: Long?) {
+    fun addService(carId: String, title: String, performedOn: String, mileage: Int, costMinor: Long?, trackPart: Boolean) {
         _addError.value = null
         viewModelScope.launch {
             try {
                 repository.addServiceRecord(carId, title, performedOn, mileage, costMinor)
+                if (trackPart) {
+                    addOrUpdateTrackedPart(matchedPartName(title) ?: title.trim(), performedOn, mileage)
+                }
                 if (costMinor != null) {
                     try {
                         repository.addExpenseFromService(carId, title, costMinor, performedOn, mileage)
@@ -93,11 +144,14 @@ class HistoryViewModel(
         }
     }
 
-    fun updateService(record: ServiceRecord, carId: String, title: String, performedOn: String, mileage: Int, costMinor: Long?) {
+    fun updateService(record: ServiceRecord, carId: String, title: String, performedOn: String, mileage: Int, costMinor: Long?, trackPart: Boolean) {
         _addError.value = null
         viewModelScope.launch {
             try {
                 repository.updateServiceRecord(record.id, title, performedOn, mileage, costMinor)
+                if (trackPart) {
+                    addOrUpdateTrackedPart(matchedPartName(title) ?: title.trim(), performedOn, mileage)
+                }
                 val linked = repository.getExpenses(carId).firstOrNull {
                     it.description == record.title && it.spentOn == record.performedOn && it.mileage == record.mileage
                 }

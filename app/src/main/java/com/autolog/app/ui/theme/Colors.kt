@@ -19,6 +19,9 @@ val BorderLight = Color(0xFFE4E6EB)
 val ErrorRed = Color(0xFFC62828)
 val ErrorContainer = Color(0xFFFDECEA)
 
+val StatusGreen = Color(0xFF2E7D32)
+val StatusAmber = Color(0xFFF9A825)
+
 val DarkBackground = Color(0xFF121417)
 val DarkSurface = Color(0xFF1B1E22)
 val DarkSurfaceVariant = Color(0xFF24282D)
