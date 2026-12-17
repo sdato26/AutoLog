@@ -117,6 +117,14 @@ fun AutoLogNavHost() {
                 }
 
                 LaunchedEffect(Unit) {
+                    if (com.autolog.app.BuildConfig.SUPABASE_URL.isBlank() ||
+                        com.autolog.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY.isBlank()
+                    ) {
+                        navController.navigate("login") {
+                            popUpTo("splash") { inclusive = true }
+                        }
+                        return@LaunchedEffect
+                    }
                     val startedAt = System.currentTimeMillis()
                     val status = SupabaseProvider.client.auth.sessionStatus
                         .first { it !is SessionStatus.Initializing }
