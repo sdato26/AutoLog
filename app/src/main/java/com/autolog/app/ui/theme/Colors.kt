@@ -21,6 +21,7 @@ val ErrorContainer = Color(0xFFFDECEA)
 
 val StatusGreen = Color(0xFF2E7D32)
 val StatusAmber = Color(0xFFF9A825)
+val StatusOrange = Color(0xFFEF6C00)
 
 val DarkBackground = Color(0xFF121417)
 val DarkSurface = Color(0xFF1B1E22)

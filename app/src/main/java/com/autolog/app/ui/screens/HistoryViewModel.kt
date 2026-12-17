@@ -7,6 +7,8 @@ import com.autolog.app.domain.Car
 import com.autolog.app.domain.CarRepository
 import com.autolog.app.domain.MileageRecord
 import com.autolog.app.domain.ServiceRecord
+import com.autolog.app.domain.ServiceReminderPreset
+import com.autolog.app.domain.ServiceReminderStatus
 import com.autolog.app.domain.Expense
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,13 +27,6 @@ sealed interface HistoryUiState {
     ) : HistoryUiState
 }
 
-data class PartItem(
-    val name: String,
-    val lastChangedOn: String,
-    val lastChangedMileage: Int,
-    val intervalKm: Int
-)
-
 class HistoryViewModel(
     private val repository: CarRepository = SupabaseCarRepository()
 ) : ViewModel() {
@@ -45,46 +40,13 @@ class HistoryViewModel(
     private val _mileageSaved = MutableStateFlow(false)
     val mileageSaved: StateFlow<Boolean> = _mileageSaved.asStateFlow()
 
-    private val _parts = MutableStateFlow(emptyList<PartItem>())
-    val parts: StateFlow<List<PartItem>> = _parts.asStateFlow()
+    private val _reminderStatuses = MutableStateFlow(emptyList<ServiceReminderStatus>())
+    val reminderStatuses: StateFlow<List<ServiceReminderStatus>> = _reminderStatuses.asStateFlow()
 
-    private fun matchedPartName(title: String): String? {
-        val normalized = title.lowercase()
-        return when {
-            "салонн" in normalized -> "Салонный фильтр"
-            "маслян" in normalized -> "Масляный фильтр"
-            "масл" in normalized -> "Моторное масло"
-            "фильтр" in normalized -> "Воздушный фильтр ДВС"
-            "диск" in normalized -> "Тормозные диски"
-            "задн" in normalized && "колодк" in normalized -> "Задние тормозные колодки"
-            "колодк" in normalized -> "Передние тормозные колодки"
-            "свеч" in normalized -> "Свечи зажигания"
-            else -> null
-        }
-    }
+    private val _partSuggestions = MutableStateFlow(defaultPartCatalog)
+    val partSuggestions: StateFlow<List<String>> = _partSuggestions.asStateFlow()
 
-    private val defaultIntervals = mapOf(
-        "Моторное масло" to 10_000,
-        "Масляный фильтр" to 10_000,
-        "Воздушный фильтр ДВС" to 20_000,
-        "Салонный фильтр" to 15_000,
-        "Передние тормозные колодки" to 30_000,
-        "Задние тормозные колодки" to 40_000,
-        "Тормозные диски" to 60_000,
-        "Свечи зажигания" to 30_000
-    )
-
-    private fun addOrUpdateTrackedPart(name: String, performedOn: String, mileage: Int) {
-        val current = _parts.value
-        val existing = current.firstOrNull { it.name == name }
-        _parts.value = if (existing != null) {
-            current.map {
-                if (it.name == name) it.copy(lastChangedOn = performedOn, lastChangedMileage = mileage) else it
-            }
-        } else {
-            current + PartItem(name, performedOn, mileage, defaultIntervals[name] ?: 15_000)
-        }
-    }
+    private var presets: List<ServiceReminderPreset> = emptyList()
 
     fun resetMileageSaved() {
         _mileageSaved.value = false
@@ -102,10 +64,70 @@ class HistoryViewModel(
                 val records = repository.getMileageRecords(carId)
                 val services = repository.getServiceRecords(carId)
                 val expenses = repository.getExpenses(carId)
+                loadReminderData(carId)
                 HistoryUiState.Content(car, records, services, expenses)
             } catch (e: Exception) {
                 HistoryUiState.Error
             }
+        }
+    }
+
+    private suspend fun loadReminderData(carId: String) {
+        _reminderStatuses.value = try {
+            repository.getServiceReminderStatuses(carId)
+        } catch (e: Exception) {
+            emptyList()
+        }
+        try {
+            presets = repository.getServiceReminderPresets()
+            if (presets.isNotEmpty()) {
+                _partSuggestions.value = presets.map { it.title }
+            }
+        } catch (e: Exception) {
+            presets = emptyList()
+        }
+    }
+
+    private fun presetCodeFor(title: String): String? {
+        val normalized = title.lowercase()
+        return when {
+            "салонн" in normalized -> "cabin_filter"
+            "маслян" in normalized -> "oil_filter"
+            "масл" in normalized -> "engine_oil"
+            "воздушн" in normalized -> "air_filter"
+            "жидкост" in normalized && "тормозн" in normalized -> "brake_fluid"
+            "охлажда" in normalized -> "coolant"
+            "свеч" in normalized -> "spark_plugs"
+            "аккумулятор" in normalized -> "battery"
+            "шин" in normalized -> "tires"
+            "диск" in normalized -> "brake_discs"
+            "колодк" in normalized -> "brake_pads"
+            else -> null
+        }
+    }
+
+    private suspend fun ensureReminder(carId: String, record: ServiceRecord) {
+        val code = presetCodeFor(record.title)
+        val preset = presets.firstOrNull { it.code == code }
+        val existing = _reminderStatuses.value.firstOrNull {
+            (code != null && it.preset_code == code) ||
+                it.title.equals(record.title.trim(), ignoreCase = true)
+        }
+        when {
+            existing != null && existing.service_record_id != record.id ->
+                repository.rebindServiceReminder(existing.id, carId, record.id)
+            existing != null -> Unit
+            preset != null ->
+                repository.createServiceReminder(carId, record.id, preset.code, record.title.trim(), "replace", null, null)
+            else -> repository.createServiceReminder(
+                carId = carId,
+                serviceRecordId = record.id,
+                presetCode = null,
+                title = record.title.trim(),
+                action = "replace",
+                intervalKm = 15_000L,
+                intervalMonths = null
+            )
         }
     }
 
@@ -125,9 +147,14 @@ class HistoryViewModel(
         _addError.value = null
         viewModelScope.launch {
             try {
-                repository.addServiceRecord(carId, title, performedOn, mileage, costMinor)
+                val record = repository.addServiceRecord(carId, title, performedOn, mileage, costMinor)
                 if (trackPart) {
-                    addOrUpdateTrackedPart(matchedPartName(title) ?: title.trim(), performedOn, mileage)
+                    try {
+                        ensureReminder(carId, record)
+                    } catch (e: Exception) {
+                        _addError.value = "Работа сохранена, но напоминание не создалось: " +
+                            ErrorMessages.friendly(e, "попробуйте ещё раз")
+                    }
                 }
                 if (costMinor != null) {
                     try {
@@ -148,9 +175,15 @@ class HistoryViewModel(
         _addError.value = null
         viewModelScope.launch {
             try {
+                val updated = record.copy(title = title, performedOn = performedOn, mileage = mileage)
                 repository.updateServiceRecord(record.id, title, performedOn, mileage, costMinor)
                 if (trackPart) {
-                    addOrUpdateTrackedPart(matchedPartName(title) ?: title.trim(), performedOn, mileage)
+                    try {
+                        ensureReminder(carId, updated)
+                    } catch (e: Exception) {
+                        _addError.value = "Работа сохранена, но напоминание не обновилось: " +
+                            ErrorMessages.friendly(e, "попробуйте ещё раз")
+                    }
                 }
                 val linked = repository.getExpenses(carId).firstOrNull {
                     it.description == record.title && it.spentOn == record.performedOn && it.mileage == record.mileage
@@ -209,3 +242,14 @@ class HistoryViewModel(
         }
     }
 }
+
+private val defaultPartCatalog = listOf(
+    "Моторное масло",
+    "Масляный фильтр",
+    "Воздушный фильтр ДВС",
+    "Салонный фильтр",
+    "Передние тормозные колодки",
+    "Задние тормозные колодки",
+    "Тормозные диски",
+    "Свечи зажигания"
+)

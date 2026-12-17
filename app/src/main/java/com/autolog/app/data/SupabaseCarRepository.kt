@@ -7,6 +7,8 @@ import com.autolog.app.domain.Document
 import com.autolog.app.domain.Expense
 import com.autolog.app.domain.MileageRecord
 import com.autolog.app.domain.ServiceRecord
+import com.autolog.app.domain.ServiceReminderPreset
+import com.autolog.app.domain.ServiceReminderStatus
 import com.autolog.app.domain.VinPreview
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.functions.functions
@@ -69,6 +71,37 @@ data class ExpenseDto(
     val currency: String = "RUB",
     val spent_on: String,
     val mileage: Int? = null
+)
+
+@Serializable
+data class ServiceReminderPresetDto(
+    val code: String,
+    val title: String,
+    val action: String,
+    val interval_km: Long? = null,
+    val interval_months: Long? = null
+)
+
+@Serializable
+data class ServiceReminderStatusDto(
+    val id: String,
+    val car_id: String,
+    val service_record_id: String? = null,
+    val preset_code: String? = null,
+    val action: String,
+    val title: String,
+    val interval_km: Long? = null,
+    val interval_months: Long? = null,
+    val performed_on: String? = null,
+    val service_mileage: Long? = null,
+    val remaining_km: Long? = null,
+    val remaining_days: Long? = null,
+    val priority: Int,
+    val interval_used_percent: Int,
+    val status: String,
+    val reason: String? = null,
+    val notification_key: String? = null,
+    val notification_pending: Boolean
 )
 
 @Serializable
@@ -379,6 +412,60 @@ class SupabaseCarRepository : CarRepository {
             .delete { filter { eq("id", recordId) } }
     }
 
+    override suspend fun getServiceReminderStatuses(carId: String?): List<ServiceReminderStatus> = withContext(Dispatchers.IO) {
+        val rows = SupabaseProvider.client.postgrest["service_reminder_status"]
+            .select {
+                order("priority", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+                order("id", io.github.jan.supabase.postgrest.query.Order.ASCENDING)
+                if (carId != null) filter { eq("car_id", carId) }
+            }
+            .decodeList<ServiceReminderStatusDto>()
+        rows.map { it.toDomain() }
+    }
+
+    override suspend fun getServiceReminderPresets(): List<ServiceReminderPreset> = withContext(Dispatchers.IO) {
+        val rows = SupabaseProvider.client.postgrest["service_reminder_presets"]
+            .select {
+                order("code", io.github.jan.supabase.postgrest.query.Order.ASCENDING)
+            }
+            .decodeList<ServiceReminderPresetDto>()
+        rows.map { it.toDomain() }
+    }
+
+    override suspend fun createServiceReminder(
+        carId: String,
+        serviceRecordId: String,
+        presetCode: String?,
+        title: String?,
+        action: String,
+        intervalKm: Long?,
+        intervalMonths: Long?
+    ): Unit = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("car_id", carId)
+            put("service_record_id", serviceRecordId)
+            if (presetCode != null) {
+                put("preset_code", presetCode)
+                title?.let { put("title", it) }
+            } else {
+                put("title", title ?: throw IllegalArgumentException("title is required"))
+                put("action", action)
+                intervalKm?.let { put("interval_km", it) }
+                intervalMonths?.let { put("interval_months", it) }
+            }
+        }
+        SupabaseProvider.client.postgrest["service_reminders"].insert(body)
+    }
+
+    override suspend fun rebindServiceReminder(reminderId: String, carId: String, serviceRecordId: String): Unit = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest["service_reminders"]
+            .update({
+                set("service_record_id", serviceRecordId)
+            }) {
+                filter { eq("id", reminderId); eq("car_id", carId) }
+            }
+    }
+
     override suspend fun getExpenses(carId: String): List<Expense> = withContext(Dispatchers.IO) {
         val rows = SupabaseProvider.client.postgrest["expenses"]
             .select {
@@ -516,6 +603,35 @@ class SupabaseCarRepository : CarRepository {
         performedOn = performed_on,
         mileage = mileage,
         costMinor = cost_minor
+    )
+
+    private fun ServiceReminderPresetDto.toDomain() = ServiceReminderPreset(
+        code = code,
+        title = title,
+        action = action,
+        interval_km = interval_km,
+        interval_months = interval_months
+    )
+
+    private fun ServiceReminderStatusDto.toDomain() = ServiceReminderStatus(
+        id = id,
+        car_id = car_id,
+        service_record_id = service_record_id,
+        preset_code = preset_code,
+        action = action,
+        title = title,
+        interval_km = interval_km,
+        interval_months = interval_months,
+        performed_on = performed_on,
+        service_mileage = service_mileage,
+        remaining_km = remaining_km,
+        remaining_days = remaining_days,
+        priority = priority,
+        interval_used_percent = interval_used_percent,
+        status = status,
+        reason = reason,
+        notification_key = notification_key,
+        notification_pending = notification_pending
     )
 
     private fun ExpenseDto.toExpenseDomain() = Expense(
