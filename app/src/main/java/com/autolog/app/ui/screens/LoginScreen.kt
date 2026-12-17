@@ -23,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,6 +50,7 @@ import com.autolog.app.ui.components.PrimaryButton
 
 @Composable
 fun LoginScreen(
+    onDemoClick: () -> Unit,
     onLoginSuccess: () -> Unit
 ) {
     val viewModel: LoginViewModel = viewModel()
@@ -56,6 +58,7 @@ fun LoginScreen(
 
     LoginForm(
         uiState = uiState,
+        onDemoClick = onDemoClick,
         onSignIn = viewModel::signIn,
         onSignUp = viewModel::signUp
     )
@@ -68,6 +71,7 @@ fun LoginScreen(
 @Composable
 private fun LoginForm(
     uiState: LoginUiState,
+    onDemoClick: () -> Unit,
     onSignIn: (String, String) -> Unit,
     onSignUp: (String, String) -> Unit
 ) {
@@ -162,6 +166,10 @@ private fun LoginForm(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+        }
+
+        TextButton(onClick = onDemoClick) {
+            Text("Посмотреть демо-гараж")
         }
     }
 }

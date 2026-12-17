@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Build
@@ -53,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +70,10 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.autolog.app.R
 import com.autolog.app.data.SupabaseCarRepository
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import com.autolog.app.domain.Car
 import com.autolog.app.domain.Expense
 import com.autolog.app.domain.MileageRecord
@@ -1201,6 +1207,14 @@ private fun ExpensesTab(
     onExpenseClick: (Expense) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var selectedMonthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
+    val selectedMonth = YearMonth.parse(selectedMonthText)
+    val monthExpenses = expenses.filter { YearMonth.from(LocalDate.parse(it.spentOn)) == selectedMonth }
+    val monthTotal = monthExpenses.sumOf { it.amountMinor }
+    val monthLabel = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("ru-RU"))
+        .format(selectedMonth.atDay(1))
+        .replaceFirstChar { it.uppercase() }
+
     Column(modifier = modifier.fillMaxSize()) {
         addError?.let { message ->
             Text(
@@ -1228,7 +1242,51 @@ private fun ExpensesTab(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(expenses, key = { it.id }) { expense ->
+            item {
+                AppCard(Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { selectedMonthText = selectedMonth.minusMonths(1).toString() }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Предыдущий месяц")
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Расходы за " + monthLabel,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = formatMoney(monthTotal),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        TextButton(
+                            enabled = selectedMonth < YearMonth.now(),
+                            onClick = { selectedMonthText = selectedMonth.plusMonths(1).toString() }
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Следующий месяц")
+                        }
+                    }
+                }
+            }
+            if (monthExpenses.isEmpty()) {
+                item {
+                    Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                        EmptyState(
+                            title = "За этот месяц нет расходов",
+                            subtitle = "Выберите другой месяц или добавьте работу со стоимостью",
+                            animationRes = R.raw.empty_expenses
+                        )
+                    }
+                }
+            }
+            items(monthExpenses, key = { it.id }) { expense ->
                 JournalEntry(
                     icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                     title = expense.description ?: "Расход",
