@@ -21,20 +21,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  demo:
+  build:
+    name: Build Android
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Build app and tests
-        run: sh gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Build app
+        run: sh gradlew :app:assembleDebug
+      - name: Build instrumentation tests when present
+        id: instrumentation
+        if: hashFiles('app/src/androidTest/**/*.kt', 'app/src/androidTest/**/*.java') != ''
+        run: sh gradlew :app:assembleDebugAndroidTest
       - name: Prepare the hosted runner for the emulator
+        if: steps.instrumentation.outcome == 'success'
         run: |
           # The Android image needs over 7 GiB for its data partition.
           sudo rm -rf /usr/share/dotnet/sdk
           df -h "$RUNNER_TEMP"
           sudo chmod a+rw /dev/kvm
-      - name: Run garage tests on an Android test device
+      - name: Run instrumentation tests on an Android test device
+        if: steps.instrumentation.outcome == 'success'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 30

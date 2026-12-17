@@ -2,7 +2,7 @@ name: Database
 
 on:
   push:
-    branches: [main]
+    branches: [develop, main]
     paths:
       - "supabase/**"
       - "output/pdf/demo-service-order.pdf"
@@ -10,7 +10,7 @@ on:
       - "package-lock.json"
       - ".github/workflows/database.yml"
   pull_request:
-    branches: [main]
+    branches: [develop, main]
     paths:
       - "supabase/**"
       - "output/pdf/demo-service-order.pdf"
@@ -53,7 +53,7 @@ jobs:
         run: npm run db:test
       - name: Prepare private document and car photo buckets
         run: npx supabase seed buckets --network-id autolog-local
-      - name: Check mileage, journal, deletion, PDFs, car photos and the full local garage scenario
+      - name: Check service reminders, mileage, journal, deletion, PDFs, car photos and garage
         run: npm run test:acceptance
       - name: Stop local Supabase
         if: always()

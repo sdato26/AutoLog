@@ -102,14 +102,14 @@ AutoLog/
 
 ## Начало работы
 
-Клонируйте репозиторий с аккаунта, которому выдан доступ:
+Для совместной разработки клонируйте `develop` с аккаунта, которому выдан доступ. Ветки задач объединяем с `develop` через PR. В `main` выпускаем проверенные релизы.
 
 ```bash
-git clone https://github.com/sdato26/AutoLog.git
+git clone --branch develop https://github.com/sdato26/AutoLog.git
 cd AutoLog
 ```
 
-**Android.** Откройте корень проекта в Android Studio. На экране входа выберите «Посмотреть демо-гараж». Для личного гаража укажите URL и публичный ключ Supabase в `local.properties` по [инструкции](docs/integration.md#подключение-android-к-стенду).
+**Android.** Откройте корень проекта в Android Studio. Укажите URL и публичный ключ Supabase в `local.properties` по [инструкции](docs/integration.md#подключение-android-к-стенду). Для [демонстрации гаража](docs/demo.md) используйте отдельный тестовый аккаунт.
 
 **Сервер.** Для проверки функций нужны Node.js 24+ и npm. Тесты имитируют ответы VIN-провайдеров и не расходуют кредиты.
 

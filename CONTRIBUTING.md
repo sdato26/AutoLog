@@ -1,18 +1,17 @@
 # Совместная работа над AutoLog
 
-Репозиторий общий; у каждого участника своя зона ответственности и собственное авторство изменений. Рабочий сценарий: **задача → ветка → реализация → проверка → pull request → main**.
+**Рабочая ветка — `develop`.** Дима и Давид начинают задачи от её актуальной версии и открывают PR обратно в `develop`. В `main` попадают только согласованные релизы из `develop`.
 
 ## Перед началом задачи
 
 1. Проверить [MVP](docs/mvp.md), [распределение работы](docs/team.md) и [план](docs/roadmap.md).
 2. Создать или выбрать GitHub Issue с ожидаемым результатом и критериями готовности.
 3. Для общей функции согласовать поля, операции и ошибки в [контракте](docs/integration.md).
-4. Обновить `main` и создать ветку:
+4. Обновить сведения об удалённых ветках и создать ветку задачи от `origin/develop`.
 
 ```bash
-git switch main
-git pull --ff-only
-git switch -c feature/mileage-history
+git fetch origin
+git switch --no-track -c feature/mileage-history origin/develop
 ```
 
 ## Ветки
@@ -24,7 +23,16 @@ git switch -c feature/mileage-history
 | `docs/` | `docs/android-integration` |
 | `chore/` | `chore/android-project`, `chore/ci` |
 
-Отдельная постоянная ветка `develop` для двух участников не требуется. В `main` объединяем проверенные изменения; незавершённую работу оставляем в своей ветке.
+Перед отправкой PR обнови рабочую ветку задачи. Если Git сообщает о конфликте, сравни изменения обеих сторон и сохрани актуальную реализацию владельца модуля.
+
+```bash
+git fetch origin
+git merge origin/develop
+git diff --check origin/develop...HEAD
+git diff --stat origin/develop...HEAD
+```
+
+В GitHub выбери `develop` в поле **base**. Если пользуешься GitHub CLI, укажи `gh pr create --base develop`. Перед релизом проверьте общую сборку и изменения схемы, затем откройте отдельный PR из `develop` в `main`.
 
 ## Коммиты и авторство
 
