@@ -1,8 +1,6 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -17,7 +15,7 @@ jobs:
       - name: Restore signing key
         run: |
           mkdir -p keystore
-          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > keystore/autolog-release.jks
+          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > keystore/autolog-release.jks
       - name: Prepare local.properties
         run: |
           cat > local.properties <<EOF
@@ -25,14 +23,25 @@ jobs:
           SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           RELEASE_STORE_FILE=keystore/autolog-release.jks
-          RELEASE_STORE_PASSWORD=${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS=${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD=${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD=${{ secrets.SIGNING_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS=${{ secrets.SIGNING_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD=${{ secrets.SIGNING_KEY_PASSWORD }}
           EOF
+      - name: Read version
+        run: echo "VERSION=$(sed -nE 's/.*versionName = "(.*)"/\1/p' app/build.gradle.kts | head -1)" >> "$GITHUB_ENV"
       - name: Build release APK
         run: sh gradlew :app:assembleRelease --console=plain
+      - name: Create release if version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ env.VERSION }}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already exists ? skipping"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "AutoLog ${{ env.VERSION }}" --generate-notes
+          fi
       - name: Attach APK to release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: app/build/outputs/apk/release/app-release.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v${{ env.VERSION }}" app/build/outputs/apk/release/app-release.apk --clobber

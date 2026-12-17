@@ -43,3 +43,6 @@ supabase/signing_keys.json
 node_modules/
 coverage/
 *.log
+
+keystore/
+keystore-base64.txt
