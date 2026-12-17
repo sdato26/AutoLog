@@ -108,10 +108,55 @@ await withCars(local.API_URL, local.PUBLISHABLE_KEY, local.SECRET_KEY, async ({
     assert.deepEqual((await request("GET", statuses + byCar + "&order=priority.desc,id.asc", a.auth))
         .map(s => s.status), ["overdue", "ok"]);
 
+    // A single visit can start two independent rules from the same preset.
+    const pads = ["Передние тормозные колодки", "Задние тормозные колодки"].map(title => ({
+        id: randomUUID(), car_id: a.car, service_record_id: oldVisit.id,
+        preset_code: "brake_pads", title, time_zone: "UTC",
+    }));
+    for (const pad of pads) {
+        const [saved] = await request("POST", rules, returning(a.auth), pad, [201]);
+        assert.equal(saved.title, pad.title);
+        assert.equal(saved.preset_code, "brake_pads");
+        assert.equal(saved.action, "inspect");
+        assert.equal(saved.interval_km, 10000);
+        assert.equal(saved.interval_months, 12);
+    }
+    const [front, rear] = pads;
+    const duplicate = await request("POST", rules, a.auth,
+        { ...front, id: randomUUID(), title: " " + front.title + " " }, [409]);
+    assert.equal(duplicate.code, "23505");
+    const padStatuses = auth => request("GET", statuses + byCar + "&preset_code=eq.brake_pads", auth);
+    const before = await padStatuses(a.auth);
+    assert.equal(before.length, 2);
+    assert.ok(before.every(pad => pad.status === "overdue" && pad.notification_pending));
+    assert.notEqual(before[0].notification_key, before[1].notification_key);
+    assert.deepEqual(await padStatuses(b.auth), []);
+
+    const checked = {
+        id: randomUUID(), car_id: a.car, title: front.title, mileage: 1000,
+        performed_on: new Date().toISOString().slice(0, 10),
+    };
+    await request("POST", visits, a.auth, checked, [201]);
+    const frontRule = rules + byCar + "&id=eq." + front.id + "&service_record_id=eq." + oldVisit.id;
+    const moved = await request("PATCH", frontRule, returning(a.auth), { service_record_id: checked.id });
+    assert.equal(moved.length, 1);
+    const after = await padStatuses(a.auth);
+    const renewed = after.find(pad => pad.id === front.id);
+    assert.equal(renewed.service_record_id, checked.id);
+    assert.equal(renewed.remaining_km, 10000);
+    assert.equal(renewed.interval_used_percent, 0);
+    assert.equal(renewed.status, "ok");
+    assert.equal(renewed.notification_pending, false);
+    const untouched = after.find(pad => pad.id === rear.id);
+    assert.equal(untouched.service_record_id, oldVisit.id);
+    assert.equal(untouched.status, "overdue");
+    assert.equal(untouched.notification_key, before.find(pad => pad.id === rear.id).notification_key);
+    assert.equal(untouched.notification_pending, true);
+
     await erase(a.auth, a.car);
     assert.deepEqual(await request("GET", statuses + byCar, a.auth), []);
     assert.deepEqual(await request("GET", rules + byCar, admin), []);
     assert.equal((await receipt(a.auth, due.notification_key, [404])).message, "NOT_FOUND");
 }, { seedDocuments: false });
 
-console.log("Напоминания проверены через API. Сроки, подсветка, повтор, подтверждение, смена ТО, два владельца и гость.");
+console.log("Напоминания проверены через API. Сроки, подсветка, повтор, подтверждение, отдельные ТО передних и задних колодок, два владельца и гость.");
