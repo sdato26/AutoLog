@@ -1,46 +1,92 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" fill="none" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="344" viewBox="0 0 1280 344" role="img" aria-labelledby="title description">
   <title id="title">AutoLog</title>
-  <desc id="desc">Цифровая история вашего автомобиля. Пробег, обслуживание, расходы и документы.</desc>
+  <desc id="description">Журнал обслуживания автомобиля для Android. Honda Accord из демо-гаража с пробегом 125 400 км.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="360" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#101C2C"/>
-      <stop offset="1" stop-color="#182B3E"/>
+    <linearGradient id="background" x2="1" y2="0.35">
+      <stop stop-color="#0B1425"/>
+      <stop offset="0.52" stop-color="#102448"/>
+      <stop offset="1" stop-color="#173E86"/>
     </linearGradient>
-    <linearGradient id="accent" x1="820" y1="100" x2="1100" y2="280" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#A2F5BC"/>
-      <stop offset="1" stop-color="#57D5BD"/>
+    <linearGradient id="body" x2="0.05" y2="1">
+      <stop stop-color="#B0D5FF"/>
+      <stop offset="0.34" stop-color="#5F99F6"/>
+      <stop offset="0.53" stop-color="#2767D6"/>
+      <stop offset="0.65" stop-color="#174298"/>
+      <stop offset="0.94" stop-color="#4576CF"/>
+      <stop offset="1" stop-color="#153872"/>
     </linearGradient>
-    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M40 0H0V40" stroke="#AAC2D5" stroke-opacity="0.045"/>
-    </pattern>
+    <linearGradient id="glass" x2="0.4" y2="1">
+      <stop stop-color="#315890"/>
+      <stop offset="1" stop-color="#0C1C3A"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0.18" y2="1">
+      <stop stop-color="#EFF7FF"/>
+      <stop offset="1" stop-color="#718CB0"/>
+    </linearGradient>
+    <g id="wheel">
+      <circle r="45" fill="#071328" stroke="#799ACA" stroke-width="2"/>
+      <circle r="35.5" fill="#112444" stroke="#203A64" stroke-width="4"/>
+      <circle r="30.5" fill="url(#rim)" stroke="#CEE7FF" stroke-width="2"/>
+      <circle r="26.4" fill="#152B4A"/>
+      <circle r="20" fill="#375274" stroke="#061731" stroke-width="2"/>
+      <path d="M17 -12 Q24 -3 20 10 L14 10 L13 -7Z" fill="#7DBBFF"/>
+      <g fill="#BCCFEB">
+        <path id="spoke" d="M-5 -3 L-8 -27 L-4 -28 L0 -12 L5 -28 L9 -27 L5 -3Z"/>
+        <use xlink:href="#spoke" transform="rotate(72)"/>
+        <use xlink:href="#spoke" transform="rotate(144)"/>
+        <use xlink:href="#spoke" transform="rotate(216)"/>
+        <use xlink:href="#spoke" transform="rotate(288)"/>
+      </g>
+      <circle r="8" fill="#D9E8FA" stroke="#6D89AC" stroke-width="1.5"/>
+      <circle r="4.3" fill="#2C4569"/>
+    </g>
   </defs>
-  <rect width="1280" height="360" rx="24" fill="url(#bg)"/>
-  <rect width="1280" height="360" rx="24" fill="url(#grid)"/>
-  <circle cx="1134" cy="175" r="238" stroke="#7BDFC2" stroke-opacity="0.08" stroke-width="56"/>
-  <circle cx="1134" cy="175" r="165" stroke="#7BDFC2" stroke-opacity="0.07"/>
-  <rect x="64" y="54" width="36" height="4" rx="2" fill="#A2F5BC"/>
-  <text x="112" y="61" fill="#9CB2C8" font-family="Arial, Helvetica, sans-serif" font-size="13" letter-spacing="3">YOUR CAR. YOUR STORY.</text>
-  <text x="60" y="166" fill="#F4F8FC" font-family="Arial, Helvetica, sans-serif" font-size="88" font-weight="700" letter-spacing="-4">Auto<tspan fill="#A2F5BC">Log</tspan></text>
-  <text x="64" y="213" fill="#D5E0EC" font-family="Arial, Helvetica, sans-serif" font-size="24">Цифровая история вашего автомобиля</text>
-  <text x="64" y="284" fill="#93AABE" font-family="Arial, Helvetica, sans-serif" font-size="16">Пробег</text>
-  <circle cx="136" cy="279" r="2" fill="#6C879E"/>
-  <text x="151" y="284" fill="#93AABE" font-family="Arial, Helvetica, sans-serif" font-size="16">Обслуживание</text>
-  <circle cx="279" cy="279" r="2" fill="#6C879E"/>
-  <text x="294" y="284" fill="#93AABE" font-family="Arial, Helvetica, sans-serif" font-size="16">Расходы</text>
-  <circle cx="379" cy="279" r="2" fill="#6C879E"/>
-  <text x="394" y="284" fill="#93AABE" font-family="Arial, Helvetica, sans-serif" font-size="16">Документы</text>
-  <rect x="845" y="68" width="322" height="224" rx="24" fill="#142537" stroke="#345164"/>
-  <rect x="865" y="88" width="282" height="116" rx="16" fill="url(#accent)"/>
-  <g stroke="#163F3E" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M932 166V150L945 143L958 122H1023L1040 143L1069 150L1076 166V174H1056M953 174H1031M932 174H929V166"/>
-    <path d="M947 143H1040M989 124V141"/>
-    <circle cx="942" cy="173" r="11" fill="#87E8B5"/>
-    <circle cx="1044" cy="173" r="11" fill="#74E0B8"/>
-    <path d="M1067 156H1072M933 155H942"/>
+
+  <rect width="1280" height="344" rx="22" fill="url(#background)"/>
+  <g fill="none" stroke="#85B9FF">
+    <path d="M638 266 A270 270 0 0 1 1178 266" stroke-opacity="0.13" stroke-width="2"/>
+    <path d="M590 266 A318 318 0 0 1 1226 266" stroke-opacity="0.11" stroke-width="1.5"/>
+    <path d="M606 266 A302 302 0 0 1 1210 266" stroke-opacity="0.39" stroke-width="12" stroke-dasharray="2 13.8"/>
+    <path d="M608 266 A300 300 0 0 1 1208 266" stroke-opacity="0.6" stroke-width="21" stroke-dasharray="3 75.54"/>
+    <path d="M555 266H1240" stroke-opacity="0.5" stroke-width="1.6"/>
   </g>
-  <circle cx="877" cy="231" r="5" fill="#A2F5BC"/>
-  <path d="M877 243V255" stroke="#456174" stroke-width="2" stroke-linecap="round"/>
-  <circle cx="877" cy="269" r="5" stroke="#688697" stroke-width="2"/>
-  <text x="895" y="236" fill="#DDE8F1" font-family="Arial, Helvetica, sans-serif" font-size="15">Каждая запись имеет значение</text>
-  <text x="895" y="274" fill="#91A9BD" font-family="Arial, Helvetica, sans-serif" font-size="14">История, которая всегда с вами</text>
+
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g fill="#78B8FF" transform="translate(68 59)">
+      <path d="M0 17L9 0H19L10 17Z" opacity=".45"/>
+      <path d="M15 17L24 0H34L25 17Z" opacity=".72"/>
+      <path d="M30 17L39 0H49L40 17Z"/>
+    </g>
+    <text x="134" y="75" fill="#B3D4FF" font-size="21" font-weight="700" letter-spacing="3.1">ANDROID</text>
+    <text x="59" y="190" font-size="112" font-weight="700" letter-spacing="-5.5" fill="#F6FAFF">Auto<tspan fill="#79B5FF">Log</tspan></text>
+    <text x="68" y="249" fill="#D3E5FD" font-size="28">Журнал обслуживания автомобиля</text>
+    <text x="907" y="313" fill="#D6E8FF" font-size="23" text-anchor="middle">Honda Accord  ·  125 400 км</text>
+  </g>
+
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="903" cy="257" rx="285" ry="9" fill="#06162E" opacity=".6"/>
+    <path d="M607 200L606 184L618 175L620 155Q621 149 635 147L716 138L789 105Q810 96 845 95L913 95Q945 95 975 109L1044 145Q1116 151 1158 169L1188 185Q1199 193 1202 207L1204 221L1198 231L1208 236Q1197 243 1149 243L674 241L619 229Q609 226 607 217Z" fill="url(#body)" stroke="#B4DBFF" stroke-width="2.4"/>
+    <path d="M612 208L1163 204L1173 220L1158 239H676L624 225Z" fill="#102D60" opacity=".47"/>
+    <path d="M617 169L699 158Q872 159 1032 162L1140 172L1090 168L726 168L660 178Z" fill="#7AB0F8" opacity=".65"/>
+    <path d="M622 156L664 157L701 147L750 130L707 152L650 161L623 162Z" fill="#D3ECFF" opacity=".75"/>
+    <path d="M721 145L793 111Q817 101 848 101H914Q940 101 973 115L1035 148L1025 153L753 148Z" fill="url(#glass)" stroke="#B5D9FF" stroke-width="2.2"/>
+    <path d="M776 121L792 113L776 146H746ZM963 113L975 119L1008 147L990 147Z" fill="#5D8FCD" opacity=".36"/>
+    <path d="M877 101H889L884 150H870ZM955 108L965 112L1011 151H1000ZM767 123L774 120L764 147H757Z" fill="#0B1D36"/>
+    <path d="M972 113L1044 145L1024 148L973 116Z" fill="#A2CDFF"/>
+    <path d="M719 147L756 151L1026 155L1076 159" stroke="#B9DEFF" stroke-width="2.1" fill="none"/>
+    <path d="M745 152Q745 164 772 186L794 229L1011 231Q1027 200 1014 156M881 153Q876 179 880 227" stroke="#153B7F" stroke-width="1.9" fill="none"/>
+    <path d="M783 232L1021 225L1016 235L790 235Z" fill="#71ACF9"/>
+    <path d="M769 162H789M897 164H917" stroke="#112F6F" stroke-width="5.6"/>
+    <path d="M770 160H788M898 162H916" stroke="#D8EDFF" stroke-width="2.5"/>
+    <path d="M1009 153L989 146L988 136Q994 132 1006 137L1012 142L1010 147L1022 153Z" fill="#3C78D2" stroke="#BADBFF" stroke-width="1.6"/>
+    <path d="M617 174L618 161L651 164L670 176L631 175Z" fill="#F16071" stroke="#FEC9C2" stroke-width="1.5"/>
+    <path d="M613 212L650 219L643 225L615 220Z" fill="#0D2143"/>
+    <path d="M1131 170L1166 176L1191 190L1157 188Z" fill="#DFEDFF" stroke="#FFFFFF" stroke-width="1.8"/>
+    <path d="M1161 204L1198 202L1201 219L1172 219Z" fill="#071932"/>
+    <path d="M1170 209H1196M1173 214H1198" stroke="#547BB8" stroke-width="1.6"/>
+    <path d="M1103 153L1128 158L1160 170L1146 169Z" fill="#C5E5FF"/>
+    <path d="M677 240Q672 220 680 201C694 161 753 158 771 202Q778 221 773 242M1032 241Q1028 222 1035 202C1052 160 1107 161 1126 202Q1134 221 1129 242" fill="#081936" stroke="#7CBAFF" stroke-width="2"/>
+    <use xlink:href="#wheel" x="725" y="220"/>
+    <use xlink:href="#wheel" x="1081" y="220"/>
+  </g>
 </svg>
