@@ -100,7 +100,7 @@ private fun DemoCar(car: Int, page: String, onPage: (String) -> Unit) {
             Card(onClick = { onPage(if (page == "spending") "garage" else "spending") }) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("Расходы за " + month.format(monthFormat))
-                    Text(rubles(serviceCost + otherCost), style = MaterialTheme.typography.headlineSmall)
+                    Text(formatMoney(serviceCost + otherCost), style = MaterialTheme.typography.headlineSmall)
                 }
             }
             if (page == "spending") {
@@ -108,20 +108,20 @@ private fun DemoCar(car: Int, page: String, onPage: (String) -> Unit) {
                     TextButton(onClick = { monthText = month.minusMonths(1).toString() }) { Text("Предыдущий месяц") }
                     TextButton(onClick = { monthText = month.plusMonths(1).toString() }) { Text("Следующий") }
                 }
-                Text("Обслуживание · " + rubles(serviceCost))
-                Text("Прочие расходы · " + rubles(otherCost))
+                Text("Обслуживание · " + formatMoney(serviceCost))
+                Text("Прочие расходы · " + formatMoney(otherCost))
                 if (unknownCosts > 0) Text("ТО без указанной стоимости · " + unknownCosts)
             }
             Button(onClick = { onPage("service") }) { Text("Записать ТО") }
             Text("История", style = MaterialTheme.typography.titleMedium)
             val history = buildList {
                 for (entry in added.asReversed()) {
-                    val cost = entry.cost?.let(::rubles) ?: "Стоимость не указана"
+                    val cost = entry.cost?.let(::formatMoney) ?: "Стоимость не указана"
                     add(entry.date.toString() to (entry.title + " · " + entry.mileage + " км · " + cost))
                 }
                 if (honda) {
-                    add("2026-11-16" to "Парковка · " + rubles(15000))
-                    add("2026-11-15" to "Замена масла и фильтра · 125 400 км · " + rubles(450000))
+                    add("2026-11-16" to "Парковка · " + formatMoney(15000))
+                    add("2026-11-15" to "Замена масла и фильтра · 125 400 км · " + formatMoney(450000))
                 }
             }
             if (history.isEmpty()) Text("Здесь появятся записи об обслуживании")
