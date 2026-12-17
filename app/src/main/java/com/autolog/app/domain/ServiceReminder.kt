@@ -26,5 +26,6 @@ data class ServiceReminderStatus(
     val status: String,
     val reason: String?,
     val notification_key: String?,
-    val notification_pending: Boolean
+    val notification_pending: Boolean,
+    val notifications_enabled: Boolean
 )

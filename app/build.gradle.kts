@@ -55,6 +55,7 @@ dependencies {
     implementation(libs.lottie.compose)
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation(platform("io.github.jan-tennert.supabase:bom:${libs.versions.supabase.get()}"))
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)

@@ -12,7 +12,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -30,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.runtime.Composable
@@ -63,6 +72,14 @@ fun SettingsScreen(
     var showSignOutDialog by remember { mutableStateOf(false) }
     var appearanceExpanded by remember { mutableStateOf(false) }
     var isSigningOut by remember { mutableStateOf(false) }
+    var mileageReminderPeriod by remember {
+        mutableStateOf(com.autolog.app.data.MileageReminder.getPeriod(context))
+    }
+    var remindersExpanded by remember { mutableStateOf(false) }
+    var reminderTime by remember {
+        mutableStateOf(com.autolog.app.data.MileageReminder.getTime(context))
+    }
+    var showTimePicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         email = SupabaseProvider.client.auth.currentUserOrNull()?.email
@@ -201,6 +218,88 @@ fun SettingsScreen(
             Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column {
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { remindersExpanded = !remindersExpanded }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Notifications,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.size(12.dp))
+                        Column {
+                            Text(
+                                text = "Напоминания о пробеге",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "Как часто напоминать внести актуальный пробег",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (remindersExpanded) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Column(modifier = Modifier.padding(16.dp)) {
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            com.autolog.app.data.MileageReminderPeriod.entries.forEachIndexed { index, period ->
+                                SegmentedButton(
+                                    selected = mileageReminderPeriod == period,
+                                    onClick = {
+                                        val newPeriod = if (mileageReminderPeriod == period) null else period
+                                        mileageReminderPeriod = newPeriod
+                                        com.autolog.app.data.MileageReminder.setPeriod(context, newPeriod)
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = com.autolog.app.data.MileageReminderPeriod.entries.size
+                                    )
+                                ) {
+                                    Text(period.title)
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Время напоминания",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { showTimePicker = true }) {
+                                Text(
+                                    text = "%02d:%02d".format(reminderTime.first, reminderTime.second),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                        }
+                    }
+                }
+            }
+
+            Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Row(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -307,6 +406,51 @@ fun SettingsScreen(
         )
     }
 
+    if (showTimePicker) {
+        val timeState = androidx.compose.material3.rememberTimePickerState(
+            initialHour = reminderTime.first,
+            initialMinute = reminderTime.second,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Время напоминания") },
+            text = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    WheelPickerColumn(
+                        values = (0..23).map { it.toString().padStart(2, '0') },
+                        selectedIndex = timeState.hour,
+                        onSelect = { timeState.hour = it }
+                    )
+                    Text(
+                        text = ":",
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
+                    WheelPickerColumn(
+                        values = (0..59).map { it.toString().padStart(2, '0') },
+                        selectedIndex = timeState.minute,
+                        onSelect = { timeState.minute = it }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    reminderTime = timeState.hour to timeState.minute
+                    com.autolog.app.data.MileageReminder.setTime(context, timeState.hour, timeState.minute)
+                    showTimePicker = false
+                }) { Text("Готово") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Отмена") }
+            }
+        )
+    }
+
     if (isSigningOut) {
         LaunchedEffect(Unit) {
             try {
@@ -314,6 +458,92 @@ fun SettingsScreen(
             } finally {
                 onSignOut()
             }
+        }
+    }
+}
+
+@Composable
+private fun WheelPickerColumn(
+    values: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val itemHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.roundToPx() }
+    val spacerHeightPx = itemHeightPx * 2
+    val halfItemHeightPx = itemHeightPx / 2
+
+    fun targetFor(index: Int): Pair<Int, Int> = when {
+        index <= 0 -> 0 to 0
+        index == 1 -> 0 to itemHeightPx
+        else -> (index - 1) to 0
+    }
+
+    val initialState = targetFor(selectedIndex)
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialState.first,
+        initialFirstVisibleItemScrollOffset = initialState.second
+    )
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .filter { !it }
+            .collect {
+                val first = listState.firstVisibleItemIndex
+                val offset = listState.firstVisibleItemScrollOffset
+                val scroll = if (first == 0) offset else spacerHeightPx + (first - 1) * itemHeightPx + offset
+                val centered = ((scroll + halfItemHeightPx) / itemHeightPx)
+                    .coerceIn(0, values.size - 1)
+                onSelect(centered)
+                val target = targetFor(centered)
+                if (listState.firstVisibleItemIndex != target.first ||
+                    listState.firstVisibleItemScrollOffset != target.second
+                ) {
+                    listState.animateScrollToItem(target.first, target.second)
+                }
+            }
+    }
+    Box(modifier = Modifier.height(220.dp)) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .width(76.dp)
+                .height(44.dp)
+                .background(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(10.dp)
+                )
+        )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.width(76.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            item { Spacer(modifier = Modifier.height(88.dp)) }
+            items(values.size) { index ->
+                val selected = index == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .width(76.dp)
+                        .height(44.dp)
+                        .clickable {
+                            onSelect(index)
+                            scope.launch {
+                                val target = targetFor(index)
+                                listState.animateScrollToItem(target.first, target.second)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = values[index],
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            item { Spacer(modifier = Modifier.height(88.dp)) }
         }
     }
 }

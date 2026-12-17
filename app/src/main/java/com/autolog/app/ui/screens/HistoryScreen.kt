@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -67,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -103,9 +105,17 @@ fun HistoryScreen(
     val showServiceDialog = remember { mutableStateOf(false) }
     val editingService = remember { mutableStateOf<ServiceRecord?>(null) }
     val expenseToDelete = remember { mutableStateOf<Expense?>(null) }
+    val editingReminder = remember { mutableStateOf<ServiceReminderStatus?>(null) }
 
     LaunchedEffect(carId) {
         viewModel.load(carId)
+    }
+
+    val context = LocalContext.current
+    LaunchedEffect(reminderStatuses) {
+        if (reminderStatuses.isNotEmpty()) {
+            com.autolog.app.data.ReminderNotifier.process(context, reminderStatuses)
+        }
     }
 
     editingRecord.value?.let { record ->
@@ -153,6 +163,23 @@ fun HistoryScreen(
                 onDelete = {
                     viewModel.deleteService(svc, content.car.id)
                     editingService.value = null
+                }
+            )
+        }
+    }
+
+    editingReminder.value?.let { item ->
+        (uiState as? HistoryUiState.Content)?.let { content ->
+            ReminderEditDialog(
+                item = item,
+                onDismiss = { editingReminder.value = null },
+                onSave = { title, km, months, notif ->
+                    editingReminder.value = null
+                    viewModel.updateReminder(item, content.car.id, title, km, months, notif)
+                },
+                onDelete = {
+                    editingReminder.value = null
+                    viewModel.deleteReminder(item, content.car.id)
                 }
             )
         }
@@ -348,7 +375,7 @@ fun HistoryScreen(
                                 addError = addError,
                                 onExpenseClick = { expense -> expenseToDelete.value = expense }
                             )
-                            3 -> PartsTab(statuses = reminderStatuses)
+                            3 -> PartsTab(statuses = reminderStatuses, onEdit = { editingReminder.value = it })
                         }
                     }
                 }
@@ -716,7 +743,11 @@ private fun ServiceTab(
 }
 
 @Composable
-private fun PartsTab(statuses: List<ServiceReminderStatus>, modifier: Modifier = Modifier) {
+private fun PartsTab(
+    statuses: List<ServiceReminderStatus>,
+    onEdit: (ServiceReminderStatus) -> Unit,
+    modifier: Modifier = Modifier
+) {
     if (statuses.isEmpty()) {
         Column(
             modifier = modifier.fillMaxSize().padding(24.dp).padding(bottom = 100.dp),
@@ -740,7 +771,7 @@ private fun PartsTab(statuses: List<ServiceReminderStatus>, modifier: Modifier =
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(statuses) { item ->
-            ReminderStatusCard(item = item)
+            ReminderStatusCard(item = item, onClick = { onEdit(item) })
         }
         item {
             Text(
@@ -755,7 +786,112 @@ private fun PartsTab(statuses: List<ServiceReminderStatus>, modifier: Modifier =
 }
 
 @Composable
-private fun ReminderStatusCard(item: ServiceReminderStatus) {
+private fun ReminderEditDialog(
+    item: ServiceReminderStatus,
+    onDismiss: () -> Unit,
+    onSave: (String, Long?, Long?, Boolean) -> Unit,
+    onDelete: () -> Unit
+) {
+    var title by remember { mutableStateOf(item.title) }
+    var kmText by remember { mutableStateOf(item.interval_km?.toString() ?: "") }
+    var monthsText by remember { mutableStateOf(item.interval_months?.toString() ?: "") }
+    var notificationsEnabled by remember { mutableStateOf(item.notifications_enabled) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    fun submit() {
+        val titleTrimmed = title.trim()
+        val km = kmText.toLongOrNull()
+        val months = monthsText.toLongOrNull()
+        when {
+            titleTrimmed.isEmpty() -> errorText = "Введите название"
+            kmText.isEmpty() && monthsText.isEmpty() ->
+                errorText = "Укажите хотя бы один интервал"
+            kmText.isNotEmpty() && (km == null || km < 1 || km > 2_147_483_647) ->
+                errorText = "Интервал в км: число от 1"
+            monthsText.isNotEmpty() && (months == null || months < 1 || months > 1200) ->
+                errorText = "Интервал в месяцах: число от 1 до 1200"
+            else -> onSave(titleTrimmed, km, months, notificationsEnabled)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Настройки напоминания") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(text = "Название") },
+                    isError = errorText != null,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GroupedIntegerField(
+                        value = kmText,
+                        onValueChange = { kmText = it },
+                        label = { Text(text = "Интервал, км") },
+                        isError = errorText != null,
+                        modifier = Modifier.weight(1f)
+                    )
+                    GroupedIntegerField(
+                        value = monthsText,
+                        onValueChange = { monthsText = it },
+                        label = { Text(text = "Интервал, мес.") },
+                        isError = errorText != null,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = notificationsEnabled,
+                        onCheckedChange = { notificationsEnabled = it }
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Системные уведомления", fontSize = 14.sp)
+                }
+                if (errorText != null) {
+                    Text(
+                        text = errorText!!,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { submit() }) {
+                Text(text = "Сохранить")
+            }
+        },
+        dismissButton = {
+            DangerButton(text = "Удалить", onClick = { confirmDelete = true })
+        }
+    )
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(text = "Удалить напоминание?") },
+            text = { Text(text = "Отслеживание будет отключено. История работ останется.") },
+            confirmButton = {
+                TextButton(onClick = onDelete) {
+                    Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(text = "Отмена")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ReminderStatusCard(item: ServiceReminderStatus, onClick: () -> Unit) {
     val statusColor = when (item.status) {
         "overdue" -> ErrorRed
         "due" -> StatusOrange
@@ -773,6 +909,7 @@ private fun ReminderStatusCard(item: ServiceReminderStatus) {
     else
         "Заменить по регламенту"
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp)
     ) {
@@ -942,6 +1079,7 @@ private fun ServiceDialog(
     var trackPart by remember { mutableStateOf(false) }
     var showSuggestions by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     fun submit() {
         when {
@@ -1050,7 +1188,7 @@ private fun ServiceDialog(
         },
         dismissButton = {
             if (onDelete != null) {
-                DangerButton(text = "Удалить", onClick = onDelete)
+                DangerButton(text = "Удалить", onClick = { confirmDelete = true })
             } else {
                 TextButton(onClick = onDismiss) {
                     Text(text = "Отмена")
@@ -1058,6 +1196,24 @@ private fun ServiceDialog(
             }
         }
     )
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(text = "Удалить работу?") },
+            text = { Text(text = "Напоминания, привязанные к этой работе, тоже будут удалены.") },
+            confirmButton = {
+                TextButton(onClick = onDelete!!) {
+                    Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(text = "Отмена")
+                }
+            }
+        )
+    }
 }
 
 @Composable

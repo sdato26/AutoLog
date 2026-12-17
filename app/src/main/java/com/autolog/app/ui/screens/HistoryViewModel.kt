@@ -228,6 +228,37 @@ class HistoryViewModel(
         }
     }
 
+    fun updateReminder(
+        item: ServiceReminderStatus,
+        carId: String,
+        title: String,
+        intervalKm: Long?,
+        intervalMonths: Long?,
+        notificationsEnabled: Boolean
+    ) {
+        _addError.value = null
+        viewModelScope.launch {
+            try {
+                repository.updateServiceReminder(item.id, carId, title, intervalKm, intervalMonths, notificationsEnabled)
+                load(carId)
+            } catch (e: Exception) {
+                _addError.value = ErrorMessages.friendly(e, "Не удалось сохранить напоминание")
+            }
+        }
+    }
+
+    fun deleteReminder(item: ServiceReminderStatus, carId: String) {
+        _addError.value = null
+        viewModelScope.launch {
+            try {
+                repository.deleteServiceReminder(item.id, carId)
+                load(carId)
+            } catch (e: Exception) {
+                _addError.value = ErrorMessages.friendly(e, "Не удалось удалить напоминание")
+            }
+        }
+    }
+
     fun addMileage(carId: String, mileage: Int, recordedOn: String) {
         _addError.value = null
         _mileageSaved.value = false
