@@ -1,44 +1,40 @@
 package com.autolog.app.ui.screens
 
-import com.autolog.app.ui.components.DangerButton
-
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,25 +44,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.autolog.app.domain.Car
 import com.autolog.app.domain.Document
+import com.autolog.app.ui.components.AppCard
+import com.autolog.app.ui.components.CarPlaceholder
+import com.autolog.app.ui.components.DangerButton
+import com.autolog.app.ui.components.IconTile
+import com.autolog.app.ui.components.PrimaryButton
+import com.autolog.app.ui.components.ScreenHeader
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CarDetailScreen(
     carId: String?,
-    onCarDeleted: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCarDeleted: () -> Unit = {}
 ) {
     val viewModel: CarDetailViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
@@ -74,7 +75,6 @@ fun CarDetailScreen(
     val carPhoto by viewModel.photoBytes.collectAsState()
     val photoBusy by viewModel.photoBusy.collectAsState()
     val showEditDialog = remember { mutableStateOf(false) }
-    val showUploadDialog = remember { mutableStateOf(false) }
     val documentToDelete = remember { mutableStateOf<Document?>(null) }
     val showDeleteCarDialog = remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -120,14 +120,7 @@ fun CarDetailScreen(
         viewModel.load(carId)
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(text = "Автомобиль", color = MaterialTheme.colorScheme.primary) },
-                windowInsets = WindowInsets(0)
-            )
-        }
-    ) { padding ->
+    Scaffold(topBar = { ScreenHeader("Автомобиль") }) { padding ->
         when (val state = uiState) {
             is CarDetailUiState.Loading -> {
                 Box(
@@ -145,9 +138,7 @@ fun CarDetailScreen(
                 ) {
                     Text(text = "Не удалось загрузить машину")
                     Spacer(modifier = Modifier.height(8.dp))
-                    Button(onClick = { viewModel.load(carId) }) {
-                        Text(text = "Повторить")
-                    }
+                    PrimaryButton("Повторить", onClick = { viewModel.load(carId) })
                 }
             }
             is CarDetailUiState.Content -> {
@@ -161,58 +152,43 @@ fun CarDetailScreen(
                     }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
-                            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                                Box(modifier = Modifier.fillMaxWidth().height(190.dp)) {
+                            AppCard {
+                                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 208.dp)) {
                                     val photo = carPhoto
                                     if (photo != null) {
                                         AsyncImage(
-                                            model = ImageRequest.Builder(context)
-                                                .data(photo)
-                                                .crossfade(true)
-                                                .build(),
+                                            model = ImageRequest.Builder(context).data(photo).crossfade(true).build(),
                                             contentDescription = "Фото автомобиля",
                                             contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
+                                            modifier = Modifier.matchParentSize()
                                         )
                                     } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(MaterialTheme.colorScheme.primaryContainer),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.DirectionsCar,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(56.dp)
-                                            )
-                                        }
+                                        CarPlaceholder(Modifier.matchParentSize(), contentPadding = PaddingValues(bottom = 48.dp))
                                     }
                                     if (photoBusy) {
-                                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                                        CircularProgressIndicator(
+                                            modifier = Modifier
+                                                .align(Alignment.Center)
+                                                .background(MaterialTheme.colorScheme.surface, CircleShape)
+                                                .padding(10.dp)
+                                        )
                                     }
                                     Row(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         if (photo != null && !photoBusy) {
                                             IconButton(
                                                 onClick = { viewModel.deleteCarPhoto() },
-                                                modifier = Modifier
-                                                    .background(
-                                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                                                        shape = CircleShape
-                                                    )
+                                                modifier = Modifier.background(MaterialTheme.colorScheme.surface, CircleShape)
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Filled.Delete,
+                                                    imageVector = Icons.Outlined.Delete,
                                                     contentDescription = "Удалить фото",
                                                     tint = MaterialTheme.colorScheme.error
                                                 )
@@ -220,52 +196,31 @@ fun CarDetailScreen(
                                         }
                                         Button(
                                             onClick = { photoPicker.launch("image/*") },
-                                            enabled = !photoBusy
+                                            enabled = !photoBusy,
+                                            shape = MaterialTheme.shapes.medium,
+                                            modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
-                                            Text(text = if (photo == null) "Добавить фото" else "Заменить фото")
+                                            Text(
+                                                text = if (photo == null) "Добавить фото" else "Заменить фото",
+                                                textAlign = TextAlign.Center
+                                            )
                                         }
                                     }
                                 }
                             }
                         }
                         item {
-                            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                                Box(modifier = Modifier.padding(8.dp).fillMaxWidth()) {
-                                    Column(modifier = Modifier.padding(top = 8.dp, start = 8.dp, end = 48.dp, bottom = 8.dp)) {
-                                        Text(text = "${state.car.brand} ${state.car.model}", fontSize = 22.sp)
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(text = "${state.car.year} год", fontSize = 14.sp)
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = state.car.vin?.let { "VIN: $it" } ?: "VIN не указан",
-                                            fontSize = 13.sp
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = state.car.licensePlate?.let { "Госномер: $it" } ?: "Госномер не указан",
-                                            fontSize = 14.sp
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = String.format(Locale.US, "Пробег: %,d км", state.car.currentMileage),
-                                            fontSize = 14.sp
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { showEditDialog.value = true },
-                                        modifier = Modifier.align(Alignment.TopEnd)
-                                    ) {
-                                        Icon(imageVector = Icons.Filled.Edit, contentDescription = "Редактировать")
-                                    }
-                                }
-                            }
+                            CarInfo(state.car, onEdit = { showEditDialog.value = true })
                         }
                         item {
-                            Text(text = "Документы", fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                text = "Документы",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+                            )
                         }
-                        items(state.documents) { document ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
+                        items(state.documents, key = { it.id }) { document ->
+                            AppCard(
                                 onClick = {
                                     viewModel.openDocument(document) { bytes ->
                                         try {
@@ -291,39 +246,47 @@ fun CarDetailScreen(
                                             ).show()
                                         }
                                     }
-                                },
-                                shape = RoundedCornerShape(16.dp)
+                                }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp).fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = document.name, fontSize = 16.sp)
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(text = document.originalFilename, fontSize = 13.sp)
+                                    IconTile(Icons.Outlined.Description)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(text = document.name, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            text = document.originalFilename,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = formatSize(document.sizeBytes),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                    Text(
-                                        text = formatSize(document.sizeBytes),
-                                        fontSize = 13.sp
-                                    )
                                     IconButton(onClick = { documentToDelete.value = document }) {
                                         Icon(
-                                            imageVector = Icons.Filled.Delete,
-                                            contentDescription = "Удалить"
+                                            imageVector = Icons.Outlined.Delete,
+                                            contentDescription = "Удалить ${document.name}",
+                                            tint = MaterialTheme.colorScheme.error
                                         )
                                     }
                                 }
                             }
                         }
                         item {
-                            Button(
+                            PrimaryButton(
+                                label = "Загрузить ОСАГО (PDF)",
                                 onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
                                 modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(text = "Загрузить ОСАГО (PDF)")
-                            }
+                            )
                         }
                     }
                 }
@@ -345,7 +308,7 @@ fun CarDetailScreen(
                     AlertDialog(
                         onDismissRequest = { showDeleteCarDialog.value = false },
                         title = { Text(text = "Удалить автомобиль") },
-                        text = { Text(text = "Удалить ${state.car.brand} ${state.car.model}? Данные машины не восстановимы.") },
+                        text = { Text(text = "Удалить ${state.car.brand} ${state.car.model}? Восстановить данные машины не получится.") },
                         confirmButton = {
                             DangerButton(text = "Удалить", onClick = {
                                 viewModel.deleteCar(state.car.id)
@@ -381,8 +344,55 @@ fun CarDetailScreen(
             }
         }
     }
-    if (showUploadDialog.value) {
-        showUploadDialog.value = false
+}
+
+@Composable
+private fun CarInfo(car: Car, onEdit: () -> Unit) {
+    AppCard {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("${car.brand} ${car.model}", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = "${car.year} год",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = "Редактировать",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            CarInfoLine("VIN", car.vin ?: "Не указан")
+            CarInfoLine("Госномер", car.licensePlate ?: "Не указан")
+            CarInfoLine("Пробег", "${formatSpaces(car.currentMileage.toLong())} км")
+        }
+    }
+}
+
+@Composable
+private fun CarInfoLine(label: String, value: String) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp)
+        )
+        Text(value, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -399,9 +409,13 @@ private fun EditCarDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = "Редактировать машину") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = "Изменить можно только госномер", fontSize = 13.sp)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(text = "Изменить можно только госномер", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
+                    shape = MaterialTheme.shapes.small,
                     value = plate,
                     onValueChange = { plate = it },
                     label = { Text(text = "Госномер") },
