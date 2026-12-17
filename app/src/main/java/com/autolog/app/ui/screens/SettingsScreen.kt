@@ -61,6 +61,7 @@ fun SettingsScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     var email by remember { mutableStateOf<String?>(null) }
     var showSignOutDialog by remember { mutableStateOf(false) }
+    var appearanceExpanded by remember { mutableStateOf(false) }
     var isSigningOut by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -128,8 +129,14 @@ fun SettingsScreen(
             }
 
             Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { appearanceExpanded = !appearanceExpanded }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
@@ -147,19 +154,23 @@ fun SettingsScreen(
                             )
                         }
                         Spacer(modifier = Modifier.size(12.dp))
-                        Text(
-                            text = "Оформление",
-                            style = MaterialTheme.typography.titleMedium
-                        )
+                        Column {
+                            Text(
+                                text = "Тема",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "Светлая, тёмная или системная тема",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Тема",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    if (appearanceExpanded) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         SegmentedButton(
                             selected = ThemeController.mode == ThemeMode.SYSTEM,
                             onClick = { ThemeController.setMode(ThemeMode.SYSTEM, context) },
@@ -180,6 +191,8 @@ fun SettingsScreen(
                             shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
                         ) {
                             Text("Тёмная")
+                        }
+                    }
                         }
                     }
                 }
