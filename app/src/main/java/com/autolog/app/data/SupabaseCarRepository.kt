@@ -24,6 +24,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
@@ -101,7 +105,8 @@ data class ServiceReminderStatusDto(
     val status: String,
     val reason: String? = null,
     val notification_key: String? = null,
-    val notification_pending: Boolean
+    val notification_pending: Boolean,
+    val notifications_enabled: Boolean = true
 )
 
 @Serializable
@@ -466,6 +471,58 @@ class SupabaseCarRepository : CarRepository {
             }
     }
 
+    override suspend fun getPendingReminderNotifications(): List<ServiceReminderStatus> = withContext(Dispatchers.IO) {
+        val dtos = mutableListOf<ServiceReminderStatusDto>()
+        val pageSize = 50L
+        var currentOffset = 0L
+        while (true) {
+            val page: List<ServiceReminderStatusDto> = SupabaseProvider.client.postgrest["service_reminder_status"]
+                .select {
+                    filter { eq("notification_pending", true) }
+                    order("priority", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+                    order("id", io.github.jan.supabase.postgrest.query.Order.ASCENDING)
+                    range(currentOffset, currentOffset + pageSize - 1)
+                }
+                .decodeList<ServiceReminderStatusDto>()
+            dtos.addAll(page)
+            if (page.size.toLong() < pageSize) break
+            currentOffset += pageSize
+        }
+        dtos.map { it.toDomain() }
+    }
+
+    override suspend fun ackServiceNotification(reminderId: String, notificationKey: String): Unit = withContext(Dispatchers.IO) {
+        val params = buildJsonObject {
+            put("reminder_id", reminderId)
+            put("notification_key", notificationKey)
+        }
+        SupabaseProvider.client.postgrest.rpc("ack_service_notification", params)
+    }
+
+    override suspend fun updateServiceReminder(
+        reminderId: String,
+        carId: String,
+        title: String,
+        intervalKm: Long?,
+        intervalMonths: Long?,
+        notificationsEnabled: Boolean
+    ): Unit = withContext(Dispatchers.IO) {
+        val fields = LinkedHashMap<String, JsonElement>()
+        fields["title"] = JsonPrimitive(title)
+        fields["interval_km"] = intervalKm?.let { JsonPrimitive(it) } ?: JsonNull
+        fields["interval_months"] = intervalMonths?.let { JsonPrimitive(it) } ?: JsonNull
+        fields["notifications_enabled"] = JsonPrimitive(notificationsEnabled)
+        SupabaseProvider.client.postgrest["service_reminders"]
+            .update(JsonObject(fields)) {
+                filter { eq("id", reminderId); eq("car_id", carId) }
+            }
+    }
+
+    override suspend fun deleteServiceReminder(reminderId: String, carId: String): Unit = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest["service_reminders"]
+            .delete { filter { eq("id", reminderId); eq("car_id", carId) } }
+    }
+
     override suspend fun getExpenses(carId: String): List<Expense> = withContext(Dispatchers.IO) {
         val rows = SupabaseProvider.client.postgrest["expenses"]
             .select {
@@ -631,7 +688,8 @@ class SupabaseCarRepository : CarRepository {
         status = status,
         reason = reason,
         notification_key = notification_key,
-        notification_pending = notification_pending
+        notification_pending = notification_pending,
+        notifications_enabled = notifications_enabled
     )
 
     private fun ExpenseDto.toExpenseDomain() = Expense(

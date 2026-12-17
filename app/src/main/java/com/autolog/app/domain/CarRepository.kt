@@ -91,4 +91,19 @@ interface CarRepository {
     )
 
     suspend fun rebindServiceReminder(reminderId: String, carId: String, serviceRecordId: String)
+
+    suspend fun getPendingReminderNotifications(): List<ServiceReminderStatus>
+
+    suspend fun ackServiceNotification(reminderId: String, notificationKey: String)
+
+    suspend fun updateServiceReminder(
+        reminderId: String,
+        carId: String,
+        title: String,
+        intervalKm: Long?,
+        intervalMonths: Long?,
+        notificationsEnabled: Boolean
+    )
+
+    suspend fun deleteServiceReminder(reminderId: String, carId: String)
 }
