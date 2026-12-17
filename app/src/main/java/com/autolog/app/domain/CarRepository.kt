@@ -75,4 +75,20 @@ interface CarRepository {
     suspend fun uploadCarPhoto(carId: String, bytes: ByteArray)
 
     suspend fun deleteCarPhoto(carId: String)
+
+    suspend fun getServiceReminderStatuses(carId: String?): List<ServiceReminderStatus>
+
+    suspend fun getServiceReminderPresets(): List<ServiceReminderPreset>
+
+    suspend fun createServiceReminder(
+        carId: String,
+        serviceRecordId: String,
+        presetCode: String?,
+        title: String?,
+        action: String,
+        intervalKm: Long?,
+        intervalMonths: Long?
+    )
+
+    suspend fun rebindServiceReminder(reminderId: String, carId: String, serviceRecordId: String)
 }

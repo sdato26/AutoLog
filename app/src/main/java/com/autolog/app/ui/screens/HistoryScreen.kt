@@ -77,11 +77,13 @@ import com.autolog.app.R
 import com.autolog.app.ui.components.EmptyState
 import com.autolog.app.ui.theme.ErrorRed
 import com.autolog.app.ui.theme.StatusAmber
+import com.autolog.app.ui.theme.StatusOrange
 import com.autolog.app.ui.theme.StatusGreen
 import com.autolog.app.data.SupabaseCarRepository
 import com.autolog.app.domain.Car
 import com.autolog.app.domain.MileageRecord
 import com.autolog.app.domain.ServiceRecord
+import com.autolog.app.domain.ServiceReminderStatus
 import com.autolog.app.domain.Expense
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,7 +95,8 @@ fun HistoryScreen(
     val viewModel: HistoryViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
     val addError by viewModel.addError.collectAsState()
-    val parts by viewModel.parts.collectAsState()
+    val reminderStatuses by viewModel.reminderStatuses.collectAsState()
+    val partSuggestions by viewModel.partSuggestions.collectAsState()
     val mileageSaved by viewModel.mileageSaved.collectAsState()
     val showAddDialog = remember { mutableStateOf(false) }
     val editingRecord = remember { mutableStateOf<MileageRecord?>(null) }
@@ -124,6 +127,7 @@ fun HistoryScreen(
                     carId = content.car.id,
                     currentMileage = content.car.currentMileage,
                     existing = null,
+                    suggestions = partSuggestions,
                     onDismiss = { showServiceDialog.value = false },
                     onSave = { title, date, mileage, costMinor, trackPart ->
                         viewModel.addService(content.car.id, title, date, mileage, costMinor, trackPart)
@@ -140,6 +144,7 @@ fun HistoryScreen(
                 carId = content.car.id,
                 currentMileage = content.car.currentMileage,
                 existing = svc,
+                suggestions = partSuggestions,
                 onDismiss = { editingService.value = null },
                 onSave = { title, date, mileage, costMinor, trackPart ->
                     viewModel.updateService(svc, content.car.id, title, date, mileage, costMinor, trackPart)
@@ -284,8 +289,14 @@ fun HistoryScreen(
                             )
                         }
                     }
-                    val urgentParts = parts.filter {
-                        state.car.currentMileage - it.lastChangedMileage >= it.intervalKm
+                    val urgentParts = reminderStatuses.filter { it.priority >= 1 }
+                    val urgentText = run {
+                        val replaceParts = urgentParts.filter { it.action == "replace" }.map { it.title }
+                        val inspectParts = urgentParts.filter { it.action == "inspect" }.map { it.title }
+                        listOf(
+                            if (replaceParts.isNotEmpty()) "Пора заменить: " + replaceParts.joinToString(", ") else null,
+                            if (inspectParts.isNotEmpty()) "Пора проверить: " + inspectParts.joinToString(", ") else null
+                        ).filterNotNull().joinToString(" · ")
                     }
                     if (urgentParts.isNotEmpty()) {
                         Card(
@@ -308,7 +319,7 @@ fun HistoryScreen(
                                 WrenchClashIcon(tint = MaterialTheme.colorScheme.onErrorContainer)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Пора заменить: " + urgentParts.joinToString(", ") { it.name },
+                                    text = urgentText,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                     fontSize = 13.sp
                                 )
@@ -337,7 +348,7 @@ fun HistoryScreen(
                                 addError = addError,
                                 onExpenseClick = { expense -> expenseToDelete.value = expense }
                             )
-                            3 -> PartsTab(car = state.car, parts = parts)
+                            3 -> PartsTab(statuses = reminderStatuses)
                         }
                     }
                 }
@@ -705,8 +716,8 @@ private fun ServiceTab(
 }
 
 @Composable
-private fun PartsTab(car: Car, parts: List<PartItem>, modifier: Modifier = Modifier) {
-    if (parts.isEmpty()) {
+private fun PartsTab(statuses: List<ServiceReminderStatus>, modifier: Modifier = Modifier) {
+    if (statuses.isEmpty()) {
         Column(
             modifier = modifier.fillMaxSize().padding(24.dp).padding(bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -728,8 +739,8 @@ private fun PartsTab(car: Car, parts: List<PartItem>, modifier: Modifier = Modif
         ),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(parts) { part ->
-            PartCard(part = part, currentMileage = car.currentMileage)
+        items(statuses) { item ->
+            ReminderStatusCard(item = item)
         }
         item {
             Text(
@@ -744,45 +755,60 @@ private fun PartsTab(car: Car, parts: List<PartItem>, modifier: Modifier = Modif
 }
 
 @Composable
-private fun PartCard(part: PartItem, currentMileage: Int) {
-    val used = (currentMileage - part.lastChangedMileage).coerceAtLeast(0)
-    val remaining = part.intervalKm - used
-    val fraction = (used.toFloat() / part.intervalKm).coerceIn(0f, 1f)
-    val statusColor = when {
-        remaining <= part.intervalKm * 0.2 -> ErrorRed
-        remaining <= part.intervalKm * 0.5 -> StatusAmber
+private fun ReminderStatusCard(item: ServiceReminderStatus) {
+    val statusColor = when (item.status) {
+        "overdue" -> ErrorRed
+        "due" -> StatusOrange
+        "soon" -> StatusAmber
         else -> StatusGreen
     }
-    val statusText = when {
-        remaining <= 0 -> "Пора заменить"
-        remaining <= part.intervalKm * 0.2 -> "Скоро замена"
+    val statusText = when (item.status) {
+        "overdue" -> "Просрочено"
+        "due" -> "Пора сейчас"
+        "soon" -> "Скоро"
         else -> "В порядке"
     }
+    val actionText = if (item.action == "inspect")
+        "Проверить по регламенту"
+    else
+        "Заменить по регламенту"
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
             Row {
-                Text(text = part.name, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(text = item.title, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 Text(text = statusText, color = statusColor, fontSize = 14.sp)
             }
             Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "Замена: " + formatIsoDate(part.lastChangedOn) + " · " +
-                    "${formatSpaces(part.lastChangedMileage.toLong())} км",
-                fontSize = 14.sp
-            )
-            Text(
-                text = if (remaining > 0)
-                    "Осталось ~${formatSpaces(remaining.toLong())} км"
-                else
-                    "Перерасход на ${formatSpaces((-remaining).toLong())} км",
-                fontSize = 14.sp
-            )
+            Text(text = actionText, fontSize = 14.sp)
+            val lastService = item.performed_on?.let { date ->
+                "Последнее ТО: " + formatIsoDate(date) +
+                    (item.service_mileage?.let { " · ${formatSpaces(it)} км" } ?: "")
+            }
+            lastService?.let { Text(text = it, fontSize = 14.sp) }
+            item.remaining_km?.let { km ->
+                Text(
+                    text = if (km >= 0)
+                        "Осталось ~${formatSpaces(km)} км"
+                    else
+                        "Перерасход на ${formatSpaces(-km)} км",
+                    fontSize = 14.sp
+                )
+            }
+            item.remaining_days?.let { days ->
+                Text(
+                    text = if (days >= 0)
+                        "Осталось ~$days дн."
+                    else
+                        "Просрочено на ${-days} дн.",
+                    fontSize = 14.sp
+                )
+            }
             Spacer(modifier = Modifier.height(10.dp))
             LinearProgressIndicator(
-                progress = { fraction },
+                progress = { item.interval_used_percent / 100f },
                 color = statusColor,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
@@ -899,22 +925,12 @@ private fun CostField(
     )
 }
 
-private val partCatalog = listOf(
-    "Моторное масло",
-    "Масляный фильтр",
-    "Воздушный фильтр ДВС",
-    "Салонный фильтр",
-    "Передние тормозные колодки",
-    "Задние тормозные колодки",
-    "Тормозные диски",
-    "Свечи зажигания"
-)
-
 @Composable
 private fun ServiceDialog(
     carId: String,
     currentMileage: Int,
     existing: ServiceRecord?,
+    suggestions: List<String>,
     onDismiss: () -> Unit,
     onSave: (String, String, Int, Long?, Boolean) -> Unit,
     onDelete: (() -> Unit)? = null
@@ -964,17 +980,17 @@ private fun ServiceDialog(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    val suggestions = partCatalog.filter {
+                    val matched = suggestions.filter {
                         it.contains(title.trim(), ignoreCase = true) && !it.equals(title.trim(), ignoreCase = true)
                     }
-                    if (showSuggestions && title.isNotBlank() && suggestions.isNotEmpty()) {
+                    if (showSuggestions && title.isNotBlank() && matched.isNotEmpty()) {
                         DropdownMenu(
                             expanded = true,
                             onDismissRequest = { showSuggestions = false },
                             properties = PopupProperties(focusable = false),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            suggestions.forEach { suggestion ->
+                            matched.forEach { suggestion ->
                                 DropdownMenuItem(
                                     text = { Text(text = suggestion) },
                                     onClick = {
