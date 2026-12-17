@@ -30,10 +30,8 @@ sealed interface CarsUiState {
 
 data class CarPhotoData(val updatedAt: String, val bitmap: ImageBitmap)
 
-class CarsViewModel(
-    application: Application,
+class CarsViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: CarRepository = SupabaseCarRepository()
-) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow<CarsUiState>(CarsUiState.Loading)
     val uiState: StateFlow<CarsUiState> = _uiState.asStateFlow()
