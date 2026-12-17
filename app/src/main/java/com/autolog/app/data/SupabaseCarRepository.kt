@@ -159,6 +159,27 @@ data class BeginUploadDto(
 )
 
 class VinAlreadyExistsException : Exception()
+class VinLookupException(message: String) : Exception(message)
+
+@Serializable
+private data class VinErrorEnvelope(val error: VinErrorDetails)
+@Serializable
+private data class VinErrorDetails(val code: String)
+
+internal fun vinFailure(responseBody: String): Exception {
+    val code = runCatching {
+        Json { ignoreUnknownKeys = true }.decodeFromString<VinErrorEnvelope>(responseBody).error.code
+    }.getOrNull()
+    if (code == "VIN_ALREADY_EXISTS") return VinAlreadyExistsException()
+    val message = when (code) {
+        "VIN_INCOMPLETE" -> "По этому VIN пока не удалось определить марку, модель и год."
+        "VIN_QUOTA_EXHAUSTED" -> "Бесплатный лимит VIN-сервиса на этот месяц исчерпан."
+        "VIN_INVALID" -> "Проверьте символы VIN."
+        "RATE_LIMITED" -> "Слишком много запросов. Попробуйте чуть позже."
+        else -> "VIN-сервис сейчас недоступен. Попробуйте позже."
+    }
+    return VinLookupException(message)
+}
 
 class SupabaseCarRepository : CarRepository {
     private val json = Json { ignoreUnknownKeys = true }
@@ -179,23 +200,25 @@ class SupabaseCarRepository : CarRepository {
 
     override suspend fun decodeVin(vin: String): VinPreview = withContext(Dispatchers.IO) {
         val body = buildJsonObject { put("vin", vin) }
-        val response = SupabaseProvider.client.functions.invoke(
-            function = "decode-vin",
-            body = body,
-            headers = Headers.build {
-                append(HttpHeaders.ContentType, "application/json")
-            }
-        )
+        val response = try {
+            SupabaseProvider.client.functions.invoke(
+                function = "decode-vin",
+                body = body,
+                headers = Headers.build { append(HttpHeaders.ContentType, "application/json") }
+            )
+        } catch (e: RestException) {
+            throw vinFailure(e.error)
+        }
         parseEdgeResponse<VinDecodedDto>(response).toPreview()
     }
 
-    override suspend fun createCar(vin: String, licensePlate: String?, initialMileage: Int): Car = withContext(Dispatchers.IO) {
+    override suspend fun createCar(vin: String, licensePlate: String?, initialMileage: Int, requestId: String, recordedOn: String): Car = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
-            put("id", UUID.randomUUID().toString())
+            put("id", requestId)
             put("vin", vin)
             licensePlate?.let { put("license_plate", it) }
             put("initial_mileage", initialMileage)
-            put("recorded_on", java.time.LocalDate.now().toString())
+            put("recorded_on", recordedOn)
         }
         val response = try {
             SupabaseProvider.client.functions.invoke(
@@ -206,10 +229,7 @@ class SupabaseCarRepository : CarRepository {
                 }
             )
         } catch (e: RestException) {
-            if (e.message?.contains("VIN_ALREADY_EXISTS") == true) {
-                throw VinAlreadyExistsException()
-            }
-            throw e
+            throw vinFailure(e.error)
         }
         val parsed = parseEdgeResponse<CreateCarResponseDto>(response)
         parsed.car.toDomain()

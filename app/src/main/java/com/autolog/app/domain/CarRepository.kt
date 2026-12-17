@@ -15,7 +15,9 @@ interface CarRepository {
     suspend fun createCar(
         vin: String,
         licensePlate: String?,
-        initialMileage: Int
+        initialMileage: Int,
+        requestId: String = java.util.UUID.randomUUID().toString(),
+        recordedOn: String = java.time.LocalDate.now().toString()
     ): Car
 
     suspend fun createCarManually(

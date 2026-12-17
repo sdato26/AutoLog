@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +54,18 @@ fun LoginScreen(
     onDemoClick: () -> Unit,
     onLoginSuccess: () -> Unit
 ) {
+    if (com.autolog.app.BuildConfig.SUPABASE_URL.isBlank() || com.autolog.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY.isBlank()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("AutoLog", style = MaterialTheme.typography.headlineMedium)
+            Text("Для этой сборки доступен демо-гараж.")
+            Button(onClick = onDemoClick) { Text("Посмотреть демо-гараж") }
+        }
+        return
+    }
     val viewModel: LoginViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
 

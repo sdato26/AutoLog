@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "supabase/**"
+      - "output/pdf/demo-service-order.pdf"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/database.yml"
@@ -12,6 +13,7 @@ on:
     branches: [main]
     paths:
       - "supabase/**"
+      - "output/pdf/demo-service-order.pdf"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/database.yml"
@@ -37,18 +39,22 @@ jobs:
           cache: npm
       - name: Install pinned Supabase CLI
         run: npm ci --no-audit --no-fund
-      - name: Check and test VIN functions
+      - name: Check and test Edge Functions
         run: npm run edge:check && npm run edge:test
       - name: Create local Docker network
         run: docker network create --driver bridge --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 autolog-local
-      - name: Start local Supabase database
-        run: npm run db:start
+      - name: Start local Supabase with Auth, Storage and Edge Functions
+        run: npm run supabase:start -- -x studio,postgres-meta > /dev/null
       - name: Rebuild schema from migrations
         run: npm run db:reset
       - name: Lint database functions
         run: npm run db:lint
       - name: Check constraints and access for two users and a guest
         run: npm run db:test
+      - name: Prepare private document and car photo buckets
+        run: npx supabase seed buckets --network-id autolog-local
+      - name: Check mileage, journal, deletion, PDFs, car photos and the full local garage scenario
+        run: npm run test:acceptance
       - name: Stop local Supabase
         if: always()
         run: npm run db:stop
