@@ -1,128 +1,65 @@
 <p align="center">
-  <img src="docs/assets/autolog-banner.svg" alt="AutoLog — цифровая история вашего автомобиля" width="100%">
+  <img src="docs/assets/autolog-banner.svg" width="100%" alt="AutoLog — журнал обслуживания автомобиля для Android. Honda Accord из демо-гаража, пробег 125 400 км.">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/платформа-Android-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android">
-  <img src="https://img.shields.io/badge/язык-Kotlin-7F52FF?style=flat-square&amp;logo=kotlin&amp;logoColor=white" alt="Kotlin">
-  <img src="https://img.shields.io/badge/UI-Jetpack_Compose-4285F4?style=flat-square&amp;logo=jetpackcompose&amp;logoColor=white" alt="Jetpack Compose">
-  <img src="https://img.shields.io/badge/данные-Supabase-3ECF8E?style=flat-square&amp;logo=supabase&amp;logoColor=white" alt="Supabase">
-  <img src="https://img.shields.io/badge/статус-разработка_MVP-95A4BD?style=flat-square" alt="Разработка MVP">
-</p>
-
-<p align="center">
-  <strong>Автомобили, пробег, обслуживание, расходы и документы — в одном журнале.</strong>
-</p>
-
-<p align="center">
-  <a href="docs/mvp.md">Границы MVP</a> ·
+  <a href="#демо-гараж">Демо-гараж</a> ·
+  <a href="#запуск">Запуск</a> ·
   <a href="docs/architecture.md">Архитектура</a> ·
-  <a href="docs/team.md">Команда</a> ·
-  <a href="docs/roadmap.md">План работ</a> ·
-  <a href="https://github.com/sdato26/AutoLog/issues">Задачи</a>
+  <a href="docs/data-model.md">База данных</a> ·
+  <a href="docs/team.md">Команда</a>
 </p>
 
-## О проекте
+**AutoLog** хранит историю каждого автомобиля отдельно. Владелец видит, когда менял масло, какой тогда был пробег и сколько стоила работа. Из карточки машины можно открыть заказ-наряд и сверить сумму с расходами за месяц.
 
-**AutoLog** — учебный проект двух разработчиков: Android-приложение для самостоятельного учёта обслуживания автомобиля. Пользователь добавляет машину по VIN, фиксирует пробег и выполненные работы, учитывает расходы и сохраняет PDF-документы.
+## Демо-гараж
 
-История остаётся у владельца независимо от того, в каком сервисе обслуживается автомобиль. Приложение использует введённые данные и не определяет фактический износ деталей.
+В сборке из `main` нажмите **«Посмотреть демо-гараж»** на экране входа. Для демо не нужны регистрация, интернет и ключи Supabase.
 
-> **Текущее состояние:** локальный Supabase расшифровывает VIN, сохраняет машину и ведёт историю пробега. Схема, RLS и тесты находятся в репозитории. Android, PDF и облачное подключение остаются в плане.
-
-## Сценарий первой версии
-
-**Регистрация → VIN → подтверждение автомобиля → пробег → обслуживание и расходы → документы.**
-
-| Возможность | Что получает пользователь |
+| Машина | Что посмотреть |
 | :--- | :--- |
-| Аккаунт | Регистрация, вход, выход и сохранение сессии |
-| Гараж | Несколько автомобилей, характеристики по VIN и госномер |
-| Пробег | Текущее значение и история показаний |
-| Обслуживание | Записи о ТО и ремонтах с датой, пробегом и стоимостью |
-| Расходы | Отдельные затраты с категорией, суммой и датой |
-| Документы | PDF-файлы, связанные с конкретным автомобилем |
-| Личные данные | Доступ только к своим автомобилям и записям |
+| **Honda Accord** | Откройте расходы за ноябрь. Замена масла и фильтра за 4 500 ₽ вместе с парковкой за 150 ₽ дают **4 650 ₽**. В [заказе-наряде](https://github.com/sdato26/AutoLog/blob/main/output/pdf/demo-service-order.pdf) видна стоимость материалов и работы. |
+| **LADA Vesta** | Нажмите **«Записать ТО»**, внесите замену свечей и переключитесь на Honda. Запись останется только у Vesta до выхода из демо. |
 
-Уведомления и регламентные напоминания относятся к следующим версиям. Полный список ограничений — в [описании MVP](docs/mvp.md).
+В личном гараже записи сохраняются в Supabase. [Сценарий проверки с тестовым аккаунтом](https://github.com/sdato26/AutoLog/blob/main/docs/demo.md)
 
-## Архитектура
+## Запуск
 
-```mermaid
-flowchart LR
-    A[Android · Kotlin / Compose] --> B[Supabase Auth]
-    A --> C[Data API · PostgreSQL / RLS]
-    A --> D[Private Storage · PDF]
-    A --> E[Edge Functions]
-    E --> F[Внешний VIN API]
-    E --> C
-    E --> D
-```
-
-Supabase предоставляет авторизацию, PostgreSQL, доступ к данным и файловое хранилище. Ограничения БД и RLS обеспечивают правила доступа; Edge Functions нужны для VIN-интеграции и операций, затрагивающих БД и файлы.
-
-Подробности и обоснование решений — в [архитектуре](docs/architecture.md). Схема представляет целевую систему; её компоненты будут добавляться поэтапно.
-
-## Как делим работу
-
-| Направление | Ответственный | Зона работы |
-| :--- | :--- | :--- |
-| Android | [Дима · @Nebezdnayabezdna](https://github.com/Nebezdnayabezdna) | UI/UX, Compose, навигация, ViewModel, Repository, клиентские модели, интеграция с Supabase |
-| Данные и бизнес-правила | [Давид · @sdato26](https://github.com/sdato26) | PostgreSQL, миграции, Auth, RLS, Storage, Edge Functions, VIN и контракт данных |
-| Интеграция | Оба | Пользовательские сценарии, согласование полей и ошибок, проверка готовой функции |
-
-Каждая функция проходит обе стороны: сначала согласуем контракт, затем независимо реализуем данные и клиент, после чего проверяем общий сценарий. Детали — в [распределении обязанностей](docs/team.md).
-
-## Структура репозитория
-
-```text
-AutoLog/
-├── app/                   # Место для Android-модуля
-├── supabase/
-│   ├── config.toml        # Локальное окружение Supabase
-│   ├── migrations/        # SQL-миграции, ограничения и RLS
-│   ├── functions/         # Будущие Edge Functions
-│   └── tests/             # pgTAP: ограничения и доступ A/B/гостя
-├── docs/
-│   ├── assets/            # Оформление репозитория
-│   ├── mvp.md             # Сценарии и границы первой версии
-│   ├── architecture.md    # Компоненты и ключевые решения
-│   ├── team.md            # Ответственность и порядок интеграции
-│   ├── data-model.md      # Проект схемы данных
-│   ├── integration.md     # Черновик контракта для Android
-│   └── roadmap.md         # Этапы и критерии готовности
-├── .github/               # Шаблоны задач и pull request
-├── package.json           # Supabase CLI и команды разработки
-└── CONTRIBUTING.md        # Правила совместной работы
-```
-
-## Начало работы
-
-Клонируйте репозиторий с аккаунта, которому выдан доступ:
-
-```bash
-git clone https://github.com/sdato26/AutoLog.git
+```sh
+git clone --branch main https://github.com/sdato26/AutoLog.git
 cd AutoLog
 ```
 
-1. Прочитайте [MVP](docs/mvp.md) и [распределение работы](docs/team.md).
-2. Согласуйте [модель данных](docs/data-model.md) и [контракт интеграции](docs/integration.md).
-3. Возьмите задачу из [плана](docs/roadmap.md) и создайте отдельную ветку по [правилам Git](CONTRIBUTING.md).
+Откройте проект в Android Studio с установленным Android SDK 37. Выберите модуль `app` и нажмите **Run**. Подойдёт эмулятор или телефон с Android 8.0 и выше.
 
-Android-сборки пока нет. Для локальной БД нужны Node.js 24+ и запущенный Docker; установка и команды `db:start`, `db:reset`, `db:lint`, `db:test` описаны в [инструкции Supabase](supabase/README.md). План запуска клиента — в [Android README](app/README.md).
+В [`develop`](https://github.com/sdato26/AutoLog/tree/develop) находится рабочая версия клиента. Для личного гаража укажите `SUPABASE_URL` и `SUPABASE_PUBLISHABLE_KEY` в корневом `local.properties`. [Настройка подключения](https://github.com/sdato26/AutoLog/blob/main/docs/integration.md#подключение-android-к-стенду)
 
-## Документация
+## Как устроен проект
 
-| Документ | Для чего нужен |
-| :--- | :--- |
-| [MVP](docs/mvp.md) | Что именно должно работать в первой версии |
-| [Архитектура](docs/architecture.md) | Как взаимодействуют Android и Supabase |
-| [Команда](docs/team.md) | Кто реализует каждую часть и как согласуются изменения |
-| [Модель данных](docs/data-model.md) | Сущности, поля, связи и ограничения |
-| [Интеграция](docs/integration.md) | Операции, форматы и ожидаемые ошибки |
-| [План работ](docs/roadmap.md) | Порядок реализации и критерии готовности |
-| [Совместная работа](CONTRIBUTING.md) | Ветки, коммиты и pull request |
+- [**Android**](app/src/main) · Kotlin и Jetpack Compose. Экраны гаража и истории получают данные через ViewModel и Repository.
+- [**Supabase**](supabase) · Auth управляет сессией. PostgreSQL хранит журнал, а политики RLS ограничивают доступ к записям владельца. PDF лежат в закрытом хранилище.
+- [**VIN**](https://github.com/sdato26/AutoLog/blob/main/docs/vin-coverage.md) · Сервер запрашивает характеристики машины у провайдера. Если данных не хватает, в `develop` машину можно добавить вручную.
+- [**Напоминания**](https://github.com/sdato26/AutoLog/blob/main/docs/service-reminders.md) · Сервер считает срок следующего ТО по дате и пробегу. Процент показывает, какая часть интервала прошла. Приложение не измеряет износ деталей.
 
----
+<details>
+<summary><strong>Как запустить проверки</strong></summary>
 
-<p align="center"><sub>AutoLog · учебный проект · Android + Supabase</sub></p>
+Для сборки APK из терминала на macOS или Linux выполните `sh gradlew :app:assembleDebug`, на Windows — `gradlew.bat :app:assembleDebug`.
+
+Для проверки серверных функций нужны Node.js 24 и npm. Тесты используют примеры ответов VIN-сервисов.
+
+```sh
+npm ci
+npm run edge:check
+npm run edge:test
+```
+
+[Проверки базы и прав доступа](supabase/README.md) запускаются в локальном Supabase через Docker.
+
+</details>
+
+## Команда
+
+[Дима](https://github.com/Nebezdnayabezdna) разрабатывает Android-приложение. [Давид](https://github.com/sdato26) отвечает за базу данных, серверные функции и интеграцию с VIN-сервисами. Вместе проверяем, что каждый пользователь видит только свои машины и записи.
+
+[Задачи первой версии](docs/mvp.md) · [Контракт API](docs/integration.md) · [План работ](docs/roadmap.md) · [История изменений](https://github.com/sdato26/AutoLog/pulls?q=is%3Apr+is%3Amerged) · [Как работаем с Git](CONTRIBUTING.md)
