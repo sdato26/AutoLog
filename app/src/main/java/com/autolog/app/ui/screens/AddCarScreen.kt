@@ -2,40 +2,42 @@ package com.autolog.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.autolog.app.ui.components.AppCard
+import com.autolog.app.ui.components.BrandPanel
+import com.autolog.app.ui.components.IconTile
+import com.autolog.app.ui.components.PrimaryButton
+import com.autolog.app.ui.components.ScreenHeader
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddCarScreen(
     onSaved: () -> Unit,
@@ -47,14 +49,9 @@ fun AddCarScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(text = "Новый автомобиль", color = MaterialTheme.colorScheme.primary) },
-                navigationIcon = {
-                    TextButton(onClick = onCancel) {
-                        Text(text = "Отмена")
-                    }
-                },
-                windowInsets = WindowInsets(0))
+            ScreenHeader("Новый автомобиль") {
+                TextButton(onClick = onCancel) { Text("Отмена") }
+            }
         }
     ) { padding ->
         Column(
@@ -63,7 +60,7 @@ fun AddCarScreen(
                 .padding(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             when (state) {
@@ -93,46 +90,36 @@ private fun InputVinStep(viewModel: AddCarViewModel) {
     val form by viewModel.form.collectAsState()
     val vinError by viewModel.vinError.collectAsState()
 
-    Text(
-        text = "Введите VIN",
-        fontSize = 20.sp
-    )
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "17 символов, без букв I, O, Q",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
+    AppCard {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                IconTile(Icons.Outlined.DirectionsCar)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Введите VIN", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "17 символов без букв I, O и Q",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            CarField(
+                label = "VIN",
                 value = form.vin,
                 onValueChange = viewModel::onVinChanged,
-                label = { Text(text = "VIN") },
-                isError = vinError != null,
-                supportingText = {
-                    if (vinError != null) {
-                        Text(text = vinError!!)
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Characters,
-                    keyboardType = KeyboardType.Ascii
-                ),
-                modifier = Modifier.fillMaxWidth()
+                error = vinError,
+                keyboard = vinKeyboard,
+                hint = "${form.vin.length} из 17"
             )
         }
     }
-    Button(
-        onClick = viewModel::decodeVin,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(text = "Продолжить")
-    }
+    PrimaryButton("Продолжить", onClick = viewModel::decodeVin, modifier = Modifier.fillMaxWidth())
     TextButton(onClick = { viewModel.startManualFlow() }) {
         Text(text = "Добавить вручную")
     }
@@ -140,11 +127,7 @@ private fun InputVinStep(viewModel: AddCarViewModel) {
 
 @Composable
 private fun DecodingStep() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        CircularProgressIndicator()
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(text = "Расшифровываем VIN...")
-    }
+    LoadingStep("Расшифровываем VIN…")
 }
 
 @Composable
@@ -155,63 +138,47 @@ private fun PreviewStep(
     val preview = state.preview
     val form by viewModel.form.collectAsState()
     val mileageError by viewModel.mileageError.collectAsState()
-
-        Text(text = "Проверьте данные", fontSize = 20.sp)
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = "${preview.brand} ${preview.model}", fontSize = 20.sp)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = "${preview.year} год", fontSize = 14.sp)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = "VIN: ${preview.vin}", fontSize = 12.sp)
+    Text(text = "Проверьте данные", style = MaterialTheme.typography.titleMedium)
+    BrandPanel(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("${preview.brand} ${preview.model}", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text("${preview.year} год", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+            Text("VIN  ${preview.vin}", style = MaterialTheme.typography.labelMedium, color = Color.White)
         }
     }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp)
-    ) {
+    AppCard {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(text = "Пробег и госномер", fontSize = 16.sp)
-            OutlinedTextField(
-                value = form.licensePlate,
-                onValueChange = viewModel::onLicensePlateChanged,
-                label = { Text(text = "Госномер (необязательно)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
+            Text("Пробег и госномер", style = MaterialTheme.typography.titleMedium)
+            CarField("Госномер (необязательно)", form.licensePlate, viewModel::onLicensePlateChanged)
+            CarField(
+                label = "Текущий пробег, км",
                 value = form.initialMileage,
                 onValueChange = viewModel::onInitialMileageChanged,
-                label = { Text(text = "Текущий пробег, км") },
-                isError = mileageError != null,
-                supportingText = {
-                    if (mileageError != null) {
-                        Text(text = mileageError!!)
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth()
+                error = mileageError,
+                keyboard = numberKeyboard
             )
         }
     }
-    Button(
-        onClick = viewModel::saveCar,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(text = "Сохранить автомобиль")
-    }
+    PrimaryButton("Сохранить автомобиль", onClick = viewModel::saveCar, modifier = Modifier.fillMaxWidth())
     TextButton(onClick = viewModel::backToVinInput) {
-        Text(text = "Изменить VIN")
+        Text("Изменить VIN")
     }
 }
 
 @Composable
 private fun SavingStep() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    LoadingStep("Сохраняем автомобиль…")
+}
+
+@Composable
+private fun LoadingStep(label: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         CircularProgressIndicator()
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(text = "Сохраняем автомобиль...")
+        Spacer(Modifier.height(16.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -227,116 +194,67 @@ private fun ManualInputStep(
     val mileageError by viewModel.mileageError.collectAsState()
     val vinError by viewModel.vinError.collectAsState()
     val manualError by viewModel.manualError.collectAsState()
-
-    Text(text = "Добавьте автомобиль вручную", fontSize = 20.sp)
-    Text(text = "Заполните то, что знаете — VIN и госномер необязательны", fontSize = 14.sp)
-    if (manualError != null) {
-        Text(
-            text = manualError!!,
-            color = MaterialTheme.colorScheme.error,
-            fontSize = 14.sp
-        )
-    }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp)
-    ) {
+    Text("Добавление вручную", style = MaterialTheme.typography.titleMedium)
+    Text(
+        text = "VIN и госномер можно пропустить.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    manualError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    AppCard {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OutlinedTextField(
-        value = form.brand,
-        onValueChange = viewModel::onBrandChanged,
-        label = { Text(text = "Марка") },
-        isError = brandError != null,
-        supportingText = {
-            if (brandError != null) {
-                Text(text = brandError!!)
-            }
-        },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-    OutlinedTextField(
-        value = form.model,
-        onValueChange = viewModel::onModelChanged,
-        label = { Text(text = "Модель") },
-        isError = modelError != null,
-        supportingText = {
-            if (modelError != null) {
-                Text(text = modelError!!)
-            }
-        },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-    OutlinedTextField(
-        value = form.year,
-        onValueChange = viewModel::onYearChanged,
-        label = { Text(text = "Год выпуска") },
-        isError = yearError != null,
-        supportingText = {
-            if (yearError != null) {
-                Text(text = yearError!!)
-            }
-        },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth()
-    )
-    OutlinedTextField(
-        value = form.initialMileage,
-        onValueChange = viewModel::onInitialMileageChanged,
-        label = { Text(text = "Текущий пробег, км") },
-        isError = mileageError != null,
-        supportingText = {
-            if (mileageError != null) {
-                Text(text = mileageError!!)
-            }
-        },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth()
-    )
-    OutlinedTextField(
-        value = form.vin,
-        onValueChange = viewModel::onVinChanged,
-        label = {
-            Text(
-                text = if (state.prefilledVin != null) {
-                    "VIN (сервис его не распознал — можно исправить)"
-                } else {
-                    "VIN (необязательно)"
-                }
+            CarField("Марка", form.brand, viewModel::onBrandChanged, brandError)
+            CarField("Модель", form.model, viewModel::onModelChanged, modelError)
+            CarField("Год выпуска", form.year, viewModel::onYearChanged, yearError, numberKeyboard)
+            CarField(
+                label = "Текущий пробег, км",
+                value = form.initialMileage,
+                onValueChange = viewModel::onInitialMileageChanged,
+                error = mileageError,
+                keyboard = numberKeyboard
             )
-        },
-        isError = vinError != null,
-        supportingText = {
-            if (vinError != null) {
-                Text(text = vinError!!)
-            }
-        },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Characters,
-            keyboardType = KeyboardType.Ascii
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-    OutlinedTextField(
-        value = form.licensePlate,
-        onValueChange = viewModel::onLicensePlateChanged,
-        label = { Text(text = "Госномер (необязательно)") },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
+            CarField(
+                label = "VIN (необязательно)",
+                value = form.vin,
+                onValueChange = viewModel::onVinChanged,
+                error = vinError,
+                keyboard = vinKeyboard,
+                hint = if (state.prefilledVin != null) "Сервис не распознал VIN. Проверьте номер." else null
+            )
+            CarField("Госномер (необязательно)", form.licensePlate, viewModel::onLicensePlateChanged)
         }
     }
-    Button(
-        onClick = viewModel::saveCarManually,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(text = "Сохранить автомобиль")
-    }
+    PrimaryButton("Сохранить автомобиль", onClick = viewModel::saveCarManually, modifier = Modifier.fillMaxWidth())
     TextButton(onClick = viewModel::backToVinInput) {
-        Text(text = "Вернуться к VIN")
+        Text("Вернуться к VIN")
     }
+}
+
+private val vinKeyboard = KeyboardOptions(
+    capitalization = KeyboardCapitalization.Characters,
+    keyboardType = KeyboardType.Ascii
+)
+private val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
+
+@Composable
+private fun CarField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    error: String? = null,
+    keyboard: KeyboardOptions = KeyboardOptions.Default,
+    hint: String? = null
+) {
+    val support = error ?: hint
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        isError = error != null,
+        supportingText = if (support != null) { { Text(support) } } else null,
+        singleLine = true,
+        keyboardOptions = keyboard,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth()
+    )
 }

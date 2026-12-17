@@ -7,59 +7,68 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Logout
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.MailOutline
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.autolog.app.BuildConfig
+import com.autolog.app.data.MileageReminder
+import com.autolog.app.data.MileageReminderPeriod
 import com.autolog.app.data.SupabaseProvider
-import com.autolog.app.ui.theme.BluePrimary
-import com.autolog.app.ui.theme.BluePrimaryDark
+import com.autolog.app.ui.components.AppCard
+import com.autolog.app.ui.components.BrandPanel
+import com.autolog.app.ui.components.ChoiceRow
+import com.autolog.app.ui.components.IconTile
+import com.autolog.app.ui.components.ScreenHeader
 import com.autolog.app.ui.theme.ThemeController
 import com.autolog.app.ui.theme.ThemeMode
 import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,11 +82,11 @@ fun SettingsScreen(
     var appearanceExpanded by remember { mutableStateOf(false) }
     var isSigningOut by remember { mutableStateOf(false) }
     var mileageReminderPeriod by remember {
-        mutableStateOf(com.autolog.app.data.MileageReminder.getPeriod(context))
+        mutableStateOf(MileageReminder.getPeriod(context))
     }
     var remindersExpanded by remember { mutableStateOf(false) }
     var reminderTime by remember {
-        mutableStateOf(com.autolog.app.data.MileageReminder.getTime(context))
+        mutableStateOf(MileageReminder.getTime(context))
     }
     var showTimePicker by remember { mutableStateOf(false) }
 
@@ -85,297 +94,146 @@ fun SettingsScreen(
         email = SupabaseProvider.client.auth.currentUserOrNull()?.email
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(text = "Настройки", color = MaterialTheme.colorScheme.primary) },
-                windowInsets = WindowInsets(0)
-            )
-        }
-    ) { innerPadding ->
+    Scaffold(topBar = { ScreenHeader("Настройки") }) { innerPadding ->
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-                .padding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        brush = Brush.linearGradient(listOf(BluePrimary, BluePrimaryDark))
-                    )
-            ) {
+            BrandPanel(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)) {
                 Row(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .background(color = Color.White.copy(alpha = 0.18f), shape = CircleShape),
+                        modifier = Modifier.size(56.dp).background(Color.White.copy(alpha = 0.18f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = (email?.firstOrNull()?.uppercase() ?: "?"),
+                            text = email?.firstOrNull()?.uppercase() ?: "?",
                             style = MaterialTheme.typography.titleLarge,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
+                            color = Color.White
                         )
                     }
-                    Spacer(modifier = Modifier.size(14.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = email ?: "Email не найден",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = email ?: "Почта не указана",
+                            style = MaterialTheme.typography.titleSmall,
                             color = Color.White,
-                            fontWeight = FontWeight.SemiBold
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Личный гараж",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.75f)
+                            color = Color.White
                         )
                     }
                 }
             }
 
-            Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { appearanceExpanded = !appearanceExpanded }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Palette,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.size(12.dp))
-                        Column {
-                            Text(
-                                text = "Тема",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "Светлая, тёмная или системная тема",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    if (appearanceExpanded) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = ThemeController.mode == ThemeMode.SYSTEM,
-                            onClick = { ThemeController.setMode(ThemeMode.SYSTEM, context) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
-                        ) {
-                            Text("Системная")
-                        }
-                        SegmentedButton(
-                            selected = ThemeController.mode == ThemeMode.LIGHT,
-                            onClick = { ThemeController.setMode(ThemeMode.LIGHT, context) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
-                        ) {
-                            Text("Светлая")
-                        }
-                        SegmentedButton(
-                            selected = ThemeController.mode == ThemeMode.DARK,
-                            onClick = { ThemeController.setMode(ThemeMode.DARK, context) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
-                        ) {
-                            Text("Тёмная")
-                        }
-                    }
-                        }
+            val themes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
+            val themeNames = listOf("Системная", "Светлая", "Тёмная")
+            val themeIndex = themes.indexOf(ThemeController.mode)
+            SettingsSection(
+                title = "Тема",
+                subtitle = themeNames[themeIndex],
+                icon = Icons.Outlined.Palette,
+                expanded = appearanceExpanded,
+                onToggle = { appearanceExpanded = !appearanceExpanded }
+            ) {
+                ChoiceRow(themeNames, themeIndex) { ThemeController.setMode(themes[it], context) }
+            }
+
+            val periods = MileageReminderPeriod.entries
+            val time = "%02d:%02d".format(reminderTime.first, reminderTime.second)
+            SettingsSection(
+                title = "Напоминания о пробеге",
+                subtitle = when (mileageReminderPeriod) {
+                    MileageReminderPeriod.DAILY -> "Каждый день · $time"
+                    MileageReminderPeriod.WEEKLY -> "Раз в неделю · $time"
+                    MileageReminderPeriod.MONTHLY -> "Раз в 30 дней · $time"
+                    null -> "Выключены"
+                },
+                icon = Icons.Outlined.Notifications,
+                expanded = remindersExpanded,
+                onToggle = { remindersExpanded = !remindersExpanded }
+            ) {
+                ChoiceRow(
+                    options = periods.map { it.title },
+                    selected = periods.indexOfFirst { it == mileageReminderPeriod }
+                ) { index ->
+                    val period = periods[index]
+                    mileageReminderPeriod = if (mileageReminderPeriod == period) null else period
+                    MileageReminder.setPeriod(context, mileageReminderPeriod)
+                }
+                Text(
+                    text = "Нажмите на выбранный период ещё раз, чтобы отключить напоминания.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Время напоминания", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showTimePicker = true }) {
+                        Text(time, style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
 
-            Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { remindersExpanded = !remindersExpanded }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Notifications,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.size(12.dp))
-                        Column {
-                            Text(
-                                text = "Напоминания о пробеге",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "Как часто напоминать внести актуальный пробег",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    if (remindersExpanded) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Column(modifier = Modifier.padding(16.dp)) {
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            com.autolog.app.data.MileageReminderPeriod.entries.forEachIndexed { index, period ->
-                                SegmentedButton(
-                                    selected = mileageReminderPeriod == period,
-                                    onClick = {
-                                        val newPeriod = if (mileageReminderPeriod == period) null else period
-                                        mileageReminderPeriod = newPeriod
-                                        com.autolog.app.data.MileageReminder.setPeriod(context, newPeriod)
-                                    },
-                                    shape = SegmentedButtonDefaults.itemShape(
-                                        index = index,
-                                        count = com.autolog.app.data.MileageReminderPeriod.entries.size
-                                    )
-                                ) {
-                                    Text(period.title)
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Время напоминания",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = { showTimePicker = true }) {
-                                Text(
-                                    text = "%02d:%02d".format(reminderTime.first, reminderTime.second),
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                        }
-                    }
-                }
-            }
-
-            Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.MailOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.size(12.dp))
-                        Column {
-                            Text(
-                                text = "Почта",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = email ?: "Email не найден",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showSignOutDialog = true }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Logout,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.size(12.dp))
+            AppCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    IconTile(Icons.Outlined.MailOutline)
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Выйти",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.error,
-                            fontWeight = FontWeight.Medium
+                            text = "Почта",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Text(text = email ?: "Почта не указана", style = MaterialTheme.typography.titleSmall)
                     }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { showSignOutDialog = true }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Logout,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .background(MaterialTheme.colorScheme.errorContainer, MaterialTheme.shapes.small)
+                            .padding(10.dp)
+                    )
+                    Text(
+                        text = "Выйти",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
-
             Text(
-                text = "AutoLog · версия 1.0",
+                text = "AutoLog · версия ${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 100.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                textAlign = TextAlign.Center
             )
         }
     }
@@ -441,7 +299,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     reminderTime = timeState.hour to timeState.minute
-                    com.autolog.app.data.MileageReminder.setTime(context, timeState.hour, timeState.minute)
+                    MileageReminder.setTime(context, timeState.hour, timeState.minute)
                     showTimePicker = false
                 }) { Text("Готово") }
             },
@@ -463,12 +321,59 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsSection(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    AppCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { stateDescription = if (expanded) "Развёрнуто" else "Свёрнуто" }
+                .clickable(role = Role.Button, onClick = onToggle)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconTile(icon)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (expanded) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+@Composable
 private fun WheelPickerColumn(
     values: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit
 ) {
-    val itemHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.roundToPx() }
+    val itemHeight = 48.dp
+    val itemHeightPx = with(LocalDensity.current) { itemHeight.roundToPx() }
     val spacerHeightPx = itemHeightPx * 2
     val halfItemHeightPx = itemHeightPx / 2
 
@@ -503,12 +408,12 @@ private fun WheelPickerColumn(
                 }
             }
     }
-    Box(modifier = Modifier.height(220.dp)) {
+    Box(modifier = Modifier.height(itemHeight * 5)) {
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
                 .width(76.dp)
-                .height(44.dp)
+                .height(itemHeight)
                 .background(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(10.dp)
@@ -519,13 +424,13 @@ private fun WheelPickerColumn(
             modifier = Modifier.width(76.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            item { Spacer(modifier = Modifier.height(88.dp)) }
+            item { Spacer(modifier = Modifier.height(itemHeight * 2)) }
             items(values.size) { index ->
                 val selected = index == selectedIndex
                 Box(
                     modifier = Modifier
                         .width(76.dp)
-                        .height(44.dp)
+                        .height(itemHeight)
                         .clickable {
                             onSelect(index)
                             scope.launch {
@@ -543,7 +448,7 @@ private fun WheelPickerColumn(
                     )
                 }
             }
-            item { Spacer(modifier = Modifier.height(88.dp)) }
+            item { Spacer(modifier = Modifier.height(itemHeight * 2)) }
         }
     }
 }

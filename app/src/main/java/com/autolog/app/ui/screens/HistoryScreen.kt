@@ -1,92 +1,89 @@
 package com.autolog.app.ui.screens
 
-import com.autolog.app.ui.components.DangerButton
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.ui.window.PopupProperties
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Build
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.autolog.app.R
-import com.autolog.app.ui.components.EmptyState
-import com.autolog.app.ui.theme.ErrorRed
-import com.autolog.app.ui.theme.StatusAmber
-import com.autolog.app.ui.theme.StatusOrange
-import com.autolog.app.ui.theme.StatusGreen
 import com.autolog.app.data.SupabaseCarRepository
 import com.autolog.app.domain.Car
+import com.autolog.app.domain.Expense
 import com.autolog.app.domain.MileageRecord
 import com.autolog.app.domain.ServiceRecord
 import com.autolog.app.domain.ServiceReminderStatus
-import com.autolog.app.domain.Expense
+import com.autolog.app.ui.components.AddButton
+import com.autolog.app.ui.components.AppCard
+import com.autolog.app.ui.components.BrandPanel
+import com.autolog.app.ui.components.DangerButton
+import com.autolog.app.ui.components.EmptyState
+import com.autolog.app.ui.components.IconTile
+import com.autolog.app.ui.components.PrimaryButton
+import com.autolog.app.ui.components.ScreenHeader
+import com.autolog.app.ui.theme.due
+import com.autolog.app.ui.theme.soon
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -228,21 +225,12 @@ fun HistoryScreen(
     }
 
     val tabNames = listOf("Пробег", "Работы", "Расходы", "Запчасти")
-    var selectedTab by remember { mutableStateOf(0) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = 0) { tabNames.size }
-
-    LaunchedEffect(pagerState.currentPage) {
-        selectedTab = pagerState.currentPage
-    }
+    val selectedTab = pagerState.currentPage
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(text = "История", color = MaterialTheme.colorScheme.primary) },
-                windowInsets = WindowInsets(0)
-            )
-        },
+        topBar = { ScreenHeader("История") },
         floatingActionButton = {
             val content = uiState as? HistoryUiState.Content
             val showFab = when (selectedTab) {
@@ -251,18 +239,10 @@ fun HistoryScreen(
                 else -> false
             }
             if (showFab) {
-                FloatingActionButton(
-                    onClick = {
-                        when (selectedTab) {
-                            0 -> showAddDialog.value = true
-                            1 -> showServiceDialog.value = true
-                        }
-                    },
-                    modifier = Modifier
-                        .navigationBarsPadding()
-                        .padding(bottom = 80.dp)
+                AddButton(
+                    description = if (selectedTab == 0) "Добавить пробег" else "Добавить работу"
                 ) {
-                    Text(text = "+", fontSize = 24.sp)
+                    if (selectedTab == 0) showAddDialog.value = true else showServiceDialog.value = true
                 }
             }
         }
@@ -273,7 +253,12 @@ fun HistoryScreen(
                     modifier = modifier.fillMaxSize().padding(padding),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "Выберите машину в разделе «Мои авто»")
+                    Text(
+                        text = "Выберите машину в разделе «Мои авто»",
+                        modifier = Modifier.padding(24.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
             is HistoryUiState.Loading -> {
@@ -292,64 +277,64 @@ fun HistoryScreen(
                 ) {
                     Text(text = "Не удалось загрузить историю")
                     Spacer(modifier = Modifier.height(8.dp))
-                    Button(onClick = { viewModel.load(carId) }) {
-                        Text(text = "Повторить")
-                    }
+                    PrimaryButton("Повторить", onClick = { viewModel.load(carId) })
                 }
             }
             is HistoryUiState.Content -> {
                 Column(modifier = modifier.fillMaxSize().padding(padding)) {
-                    TabRow(selectedTabIndex = selectedTab) {
-                        tabNames.forEachIndexed { index, name ->
-                            Tab(
-                                selected = selectedTab == index,
-                                onClick = {
-                                    scope.launch { pagerState.animateScrollToPage(index) }
-                                },
-                                text = {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        PrimaryScrollableTabRow(
+                            selectedTabIndex = selectedTab,
+                            minTabWidth = maxWidth / tabNames.size,
+                            edgePadding = 0.dp,
+                            containerColor = MaterialTheme.colorScheme.background
+                        ) {
+                            tabNames.forEachIndexed { index, name ->
+                                Tab(
+                                    selected = selectedTab == index,
+                                    onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
                                     Text(
                                         text = name,
-                                        maxLines = 1,
-                                        fontSize = 13.sp
+                                        style = MaterialTheme.typography.labelMedium,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                                     )
                                 }
-                            )
+                            }
                         }
                     }
-                    val urgentParts = reminderStatuses.filter { it.priority >= 1 }
-                    val urgentText = run {
-                        val replaceParts = urgentParts.filter { it.action == "replace" }.map { it.title }
-                        val inspectParts = urgentParts.filter { it.action == "inspect" }.map { it.title }
-                        listOf(
-                            if (replaceParts.isNotEmpty()) "Пора заменить: " + replaceParts.joinToString(", ") else null,
-                            if (inspectParts.isNotEmpty()) "Пора проверить: " + inspectParts.joinToString(", ") else null
-                        ).filterNotNull().joinToString(" · ")
-                    }
-                    if (urgentParts.isNotEmpty()) {
-                        Card(
+                    val urgentParts = remember(reminderStatuses) { reminderStatuses.filter { it.priority >= 1 } }
+                    if (urgentParts.isNotEmpty() && selectedTab != 3) {
+                        val upcoming = urgentParts.all { it.priority == 1 }
+                        val urgentText = remember(urgentParts) { reminderSummary(urgentParts) }
+                        val colors = MaterialTheme.colorScheme
+                        Surface(
                             onClick = { scope.launch { pagerState.animateScrollToPage(3) } },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer
-                            )
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                            color = if (upcoming) colors.soon.copy(alpha = 0.10f) else colors.errorContainer,
+                            contentColor = if (upcoming) colors.soon else colors.onErrorContainer,
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(12.dp)
                             ) {
-                                WrenchClashIcon(tint = MaterialTheme.colorScheme.onErrorContainer)
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(Icons.Outlined.Build, contentDescription = null, modifier = Modifier.size(20.dp))
                                 Text(
                                     text = urgentText,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    fontSize = 13.sp
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "К запчастям")
                             }
                         }
                     }
@@ -395,7 +380,7 @@ private fun MileageList(
 ) {
     if (records.isEmpty()) {
         Column(
-            modifier = modifier.fillMaxSize().padding(24.dp).padding(bottom = 100.dp),
+            modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -409,32 +394,65 @@ private fun MileageList(
     }
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp
-                ),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text(text = "${car.brand} ${car.model}", fontSize = 18.sp)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Текущий пробег: ${formatSpaces(car.currentMileage.toLong())} км",
-                fontSize = 14.sp
-            )
-        }
-        items(records) { record ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onRecordEdit(record) }
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = formatIsoDate(record.recordedOn), fontSize = 14.sp)
+            BrandPanel(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
                     Text(
-                        text = "${formatSpaces(record.mileage.toLong())} км",
-                        fontSize = 14.sp
+                        text = "${car.brand} ${car.model}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        text = "Текущий пробег",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "${formatSpaces(car.currentMileage.toLong())} км",
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                }
+            }
+        }
+        items(records, key = { it.id }) { record ->
+            AppCard(onClick = { onRecordEdit(record) }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CalendarToday,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = formatIsoDate(record.recordedOn),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                        Text(
+                            text = "${formatSpaces(record.mileage.toLong())} км",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = "Изменить показание",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -453,7 +471,7 @@ private fun AddMileageDialog(
     var dateText by remember { mutableStateOf("") }
     var dateCursor by remember { mutableStateOf(androidx.compose.ui.text.TextRange(0)) }
     var errorText by remember { mutableStateOf<String?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     fun submit() {
         val mileage = mileageText.toIntOrNull()
         when {
@@ -472,10 +490,13 @@ private fun AddMileageDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = "Новое показание пробега") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
                     text = "Текущий пробег: ${formatSpaces(car.currentMileage.toLong())} км",
-                    fontSize = 14.sp
+                    style = MaterialTheme.typography.bodyMedium
                 )
                 GroupedIntegerField(
                     value = mileageText,
@@ -485,6 +506,7 @@ private fun AddMileageDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    shape = MaterialTheme.shapes.small,
                     value = androidx.compose.ui.text.input.TextFieldValue(text = dateText, selection = dateCursor),
                     onValueChange = { tfv ->
                         val digits = tfv.text.filter { it.isDigit() }.take(8)
@@ -564,7 +586,7 @@ private fun EditMileageDialog(
     var errorText by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
 
     fun submit() {
         val mileage = mileageText.toIntOrNull()
@@ -593,7 +615,10 @@ private fun EditMileageDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(text = "Изменить показание") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 GroupedIntegerField(
                     value = mileageText,
                     onValueChange = { mileageText = it },
@@ -602,6 +627,7 @@ private fun EditMileageDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    shape = MaterialTheme.shapes.small,
                     value = androidx.compose.ui.text.input.TextFieldValue(text = dateText, selection = dateCursor),
                     onValueChange = { tfv ->
                         val digits = tfv.text.filter { it.isDigit() }.take(8)
@@ -668,17 +694,6 @@ private fun MileageTab(
 }
 
 @Composable
-private fun ServiceExpensesPlaceholder(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(text = "Раздел в разработке")
-    }
-}
-
-@Composable
 private fun ServiceTab(
     services: List<ServiceRecord>,
     addError: String?,
@@ -696,7 +711,7 @@ private fun ServiceTab(
         }
         if (services.isEmpty()) {
             Column(
-                modifier = modifier.fillMaxSize().padding(24.dp).padding(bottom = 100.dp),
+                modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -710,33 +725,17 @@ private fun ServiceTab(
         }
         LazyColumn(
             modifier = modifier.fillMaxWidth(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp
-                ),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(services) { record ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { onRecordEdit(record) },
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-                        Text(text = record.title, fontSize = 16.sp)
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = formatIsoDate(record.performedOn), fontSize = 14.sp)
-                        Text(
-                            text = "Пробег: ${formatSpaces(record.mileage.toLong())} км",
-                            fontSize = 14.sp
-                        )
-                        record.costMinor?.let { cost ->
-                            Text(
-                                text = "Стоимость: ${formatMoney(cost)}",
-                                fontSize = 14.sp
-                            )
-                        }
-                    }
-                }
+            items(services, key = { it.id }) { record ->
+                JournalEntry(
+                    icon = Icons.Outlined.Build,
+                    title = record.title,
+                    detail = "${formatIsoDate(record.performedOn)} · ${formatSpaces(record.mileage.toLong())} км",
+                    costMinor = record.costMinor,
+                    onClick = { onRecordEdit(record) }
+                )
             }
         }
     }
@@ -750,13 +749,13 @@ private fun PartsTab(
 ) {
     if (statuses.isEmpty()) {
         Column(
-            modifier = modifier.fillMaxSize().padding(24.dp).padding(bottom = 100.dp),
+            modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             EmptyState(
                 title = "Пока не отслеживаем запчасти",
-                subtitle = "Здесь появится износ и напоминания о замене",
+                subtitle = "Добавьте работу и включите отслеживание, чтобы видеть сроки проверки и замены.",
                 animationRes = R.raw.empty_parts,
                 animationOffsetY = (-28).dp
             )
@@ -765,19 +764,17 @@ private fun PartsTab(
     }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(statuses) { item ->
+        items(statuses, key = { it.id }) { item ->
             ReminderStatusCard(item = item, onClick = { onEdit(item) })
         }
         item {
             Text(
                 text = "Сроки замены рассчитаны по усреднённым интервалам. Ориентируйтесь на регламент производителя вашей машины.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             )
@@ -819,8 +816,12 @@ private fun ReminderEditDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = "Настройки напоминания") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 OutlinedTextField(
+                    shape = MaterialTheme.shapes.small,
                     value = title,
                     onValueChange = { title = it },
                     label = { Text(text = "Название") },
@@ -850,13 +851,13 @@ private fun ReminderEditDialog(
                         onCheckedChange = { notificationsEnabled = it }
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Системные уведомления", fontSize = 14.sp)
+                    Text(text = "Системные уведомления", style = MaterialTheme.typography.bodyMedium)
                 }
                 if (errorText != null) {
                     Text(
                         text = errorText!!,
                         color = MaterialTheme.colorScheme.error,
-                        fontSize = 13.sp
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -892,78 +893,81 @@ private fun ReminderEditDialog(
 
 @Composable
 private fun ReminderStatusCard(item: ServiceReminderStatus, onClick: () -> Unit) {
-    val statusColor = when (item.status) {
-        "overdue" -> ErrorRed
-        "due" -> StatusOrange
-        "soon" -> StatusAmber
-        else -> StatusGreen
+    val colors = MaterialTheme.colorScheme
+    val (status, tint) = when (item.status) {
+        "overdue" -> "Просрочено" to colors.error
+        "due" -> "Пора сейчас" to colors.due
+        "soon" -> "Скоро" to colors.soon
+        "ok" -> "В порядке" to colors.tertiary
+        else -> "Нет данных" to colors.onSurfaceVariant
     }
-    val statusText = when (item.status) {
-        "overdue" -> "Просрочено"
-        "due" -> "Пора сейчас"
-        "soon" -> "Скоро"
-        else -> "В порядке"
-    }
-    val actionText = if (item.action == "inspect")
-        "Проверить по регламенту"
-    else
-        "Заменить по регламенту"
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-            Row {
-                Text(text = item.title, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                Text(text = statusText, color = statusColor, fontSize = 14.sp)
+    val percent = item.interval_used_percent.coerceIn(0, 100)
+    AppCard(onClick = onClick) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = item.title,
+                    modifier = Modifier.padding(end = 8.dp),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = status,
+                    modifier = Modifier
+                        .background(tint.copy(alpha = 0.09f), MaterialTheme.shapes.extraSmall)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tint
+                )
             }
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(text = actionText, fontSize = 14.sp)
-            val lastService = item.performed_on?.let { date ->
-                "Последнее ТО: " + formatIsoDate(date) +
-                    (item.service_mileage?.let { " · ${formatSpaces(it)} км" } ?: "")
+            Text(
+                text = if (item.action == "inspect") "Проверить по регламенту" else "Заменить по регламенту",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            item.performed_on?.let { date ->
+                Text(
+                    text = "Последнее ТО · ${formatIsoDate(date)}" +
+                        (item.service_mileage?.let { " · ${formatSpaces(it)} км" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
             }
-            lastService?.let { Text(text = it, fontSize = 14.sp) }
+            Text(
+                text = "Пройдено $percent% интервала",
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant
+            )
+            LinearProgressIndicator(
+                progress = { percent / 100f },
+                color = tint,
+                trackColor = colors.surfaceVariant,
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(MaterialTheme.shapes.extraSmall),
+                drawStopIndicator = {}
+            )
             item.remaining_km?.let { km ->
                 Text(
-                    text = if (km >= 0)
-                        "Осталось ~${formatSpaces(km)} км"
-                    else
-                        "Перерасход на ${formatSpaces(-km)} км",
-                    fontSize = 14.sp
+                    text = remainingDistanceText(km),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (km < 0) colors.error else colors.onSurface
                 )
             }
             item.remaining_days?.let { days ->
                 Text(
-                    text = if (days >= 0)
-                        "Осталось ~$days дн."
-                    else
-                        "Просрочено на ${-days} дн.",
-                    fontSize = 14.sp
+                    text = remainingDaysText(days),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (days < 0) colors.error else colors.onSurface
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = { item.interval_used_percent / 100f },
-                color = statusColor,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-            )
         }
     }
 }
-
-private fun formatGrouped(digits: String): String =
-    digits.reversed().chunked(3).joinToString(" ").reversed()
-
-private fun formatSpaces(value: Long): String = formatGrouped(value.toString())
-
-private fun formatMoney(minor: Long): String =
-    formatSpaces(minor / 100) + "," + (minor % 100).toString().padStart(2, '0') + " Р"
 
 private fun formatCostDisplay(raw: String): String {
     val separatorIndex = raw.indexOf('.')
@@ -971,39 +975,6 @@ private fun formatCostDisplay(raw: String): String {
         formatGrouped(raw.take(separatorIndex)) + "," + raw.drop(separatorIndex + 1)
     else
         formatGrouped(raw)
-}
-
-@Composable
-private fun WrenchClashIcon(tint: Color, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "wrenchClash")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 26f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wrenchAngle"
-    )
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = Icons.Filled.Build,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier
-                .size(18.dp)
-                .rotate(-angle)
-        )
-        Spacer(modifier = Modifier.width(2.dp))
-        Icon(
-            imageVector = Icons.Filled.Build,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier
-                .size(18.dp)
-                .rotate(angle)
-        )
-    }
 }
 
 @Composable
@@ -1016,6 +987,7 @@ private fun GroupedIntegerField(
 ) {
     val display = formatGrouped(value)
     OutlinedTextField(
+        shape = MaterialTheme.shapes.small,
         value = androidx.compose.ui.text.input.TextFieldValue(
             text = display,
             selection = androidx.compose.ui.text.TextRange(display.length)
@@ -1039,6 +1011,7 @@ private fun CostField(
 ) {
     val display = formatCostDisplay(value)
     OutlinedTextField(
+        shape = MaterialTheme.shapes.small,
         value = androidx.compose.ui.text.input.TextFieldValue(
             text = display,
             selection = androidx.compose.ui.text.TextRange(display.length)
@@ -1105,9 +1078,13 @@ private fun ServiceDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = if (existing == null) "Новая работа" else "Изменить работу") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Box {
                     OutlinedTextField(
+                        shape = MaterialTheme.shapes.small,
                         value = title,
                         onValueChange = {
                             title = it
@@ -1148,9 +1125,10 @@ private fun ServiceDialog(
                         checked = trackPart,
                         onCheckedChange = { trackPart = it }
                     )
-                    Text(text = "Отслеживать запчасть", fontSize = 14.sp)
+                    Text(text = "Отслеживать запчасть", style = MaterialTheme.typography.bodyMedium)
                 }
                 OutlinedTextField(
+                    shape = MaterialTheme.shapes.small,
                     value = androidx.compose.ui.text.input.TextFieldValue(text = dateText, selection = androidx.compose.ui.text.TextRange(dateText.length)),
                     onValueChange = { tfv ->
                         val digits = tfv.text.filter { it.isDigit() }.take(8)
@@ -1233,7 +1211,7 @@ private fun ExpensesTab(
         }
         if (expenses.isEmpty()) {
             Column(
-                modifier = modifier.fillMaxSize().padding(24.dp).padding(bottom = 100.dp),
+                modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -1247,30 +1225,55 @@ private fun ExpensesTab(
         }
         LazyColumn(
             modifier = modifier.fillMaxWidth(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp
-                ),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(expenses) { expense ->
-                Card(
+            items(expenses, key = { it.id }) { expense ->
+                JournalEntry(
+                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                    title = expense.description ?: "Расход",
+                    detail = formatIsoDate(expense.spentOn),
+                    costMinor = expense.amountMinor,
+                    onClick = { onExpenseClick(expense) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun JournalEntry(
+    icon: ImageVector,
+    title: String,
+    detail: String,
+    costMinor: Long?,
+    onClick: () -> Unit
+) {
+    AppCard(onClick = onClick) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconTile(icon)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(text = title, style = MaterialTheme.typography.titleSmall)
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = { onExpenseClick(expense) },
-                    shape = RoundedCornerShape(16.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = expense.description ?: "Расход", fontSize = 16.sp)
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = formatIsoDate(expense.spentOn), fontSize = 14.sp)
-                        }
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    costMinor?.let {
                         Text(
-                            text = formatMoney(expense.amountMinor),
-                            fontSize = 14.sp
+                            text = formatMoney(it),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
